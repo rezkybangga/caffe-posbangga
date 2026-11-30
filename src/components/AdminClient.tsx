@@ -1,0 +1,1110 @@
+"use client";
+
+import { useState } from "react";
+import {
+  AlertTriangle,
+  BarChart3,
+  Coffee,
+  Gift,
+  LayoutGrid,
+  Percent,
+  Plus,
+  Printer,
+  QrCode,
+  Tag,
+  Trash2,
+  Users,
+} from "lucide-react";
+import TopNav from "./TopNav";
+import { ReceiptModal } from "./PosModals";
+import type {
+  CafeSettings,
+  CafeTable,
+  Category,
+  Floor,
+  GiftCard,
+  Member,
+  Order,
+  Product,
+  Promo,
+  SessionUser,
+} from "@/lib/types";
+import { formatDateTime, formatIDR } from "@/lib/format";
+
+interface AnalyticsPayload {
+  kpis: {
+    totalRevenue: number;
+    totalOrders: number;
+    openOrdersCount: number;
+    avgTicket: number;
+    totalTips: number;
+    totalTax: number;
+    totalService: number;
+  };
+  topProducts: Array<{
+    product_name: string;
+    station: string;
+    total_qty: number;
+    total_rev: number;
+  }>;
+  paymentByMethod: Array<{
+    method: string;
+    count: number;
+    total: number;
+  }>;
+  recentOrders: Order[];
+  dbMode: {
+    url: string;
+    isEphemeralVercel: boolean;
+    isTurso: boolean;
+  };
+}
+
+interface AdminClientProps {
+  user: SessionUser;
+  initialBootstrap: {
+    settings: CafeSettings;
+    floors: Floor[];
+    tables: CafeTable[];
+    categories: Category[];
+    products: Product[];
+    members: Member[];
+    promos: Promo[];
+    giftCards: GiftCard[];
+  };
+  initialAnalytics: AnalyticsPayload;
+}
+
+export default function AdminClient({
+  user,
+  initialBootstrap,
+  initialAnalytics,
+}: AdminClientProps) {
+  const [tab, setTab] = useState<
+    "overview" | "menu" | "tables" | "taxes" | "loyalty"
+  >("overview");
+  const [bootstrap, setBootstrap] = useState(initialBootstrap);
+  const [analytics, setAnalytics] = useState(initialAnalytics);
+  const [settingsForm, setSettingsForm] = useState<CafeSettings>(
+    initialBootstrap.settings
+  );
+  const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
+  const [statusMsg, setStatusMsg] = useState("");
+
+  // New Product form
+  const [newProd, setNewProd] = useState({
+    name: "",
+    category_id: initialBootstrap.categories[0]?.id || "cat-coffee",
+    price: "28000",
+    station: "bar" as "bar" | "kitchen",
+    is_combo: false,
+    combo_items: "",
+    modifiers: "Less Sugar, Extra Shot",
+    image_emoji: "☕",
+  });
+
+  // New Table form
+  const [newTable, setNewTable] = useState({
+    floor_id: initialBootstrap.floors[0]?.id || "flr-1",
+    name: "",
+    seats: "4",
+    shape: "square" as "square" | "round" | "rect",
+    pos_x: "80",
+    pos_y: "80",
+  });
+
+  // New Promo / Member / Gift Card forms
+  const [newPromo, setNewPromo] = useState({
+    code: "",
+    name: "",
+    discount_type: "percent" as "percent" | "fixed",
+    discount_value: "15",
+    min_order: "50000",
+  });
+  const [newMember, setNewMember] = useState({ name: "", phone: "", points: "10" });
+  const [newGiftCard, setNewGiftCard] = useState({ code: "", balance: "100000" });
+
+  function notify(msg: string) {
+    setStatusMsg(msg);
+    setTimeout(() => setStatusMsg(""), 3500);
+  }
+
+  async function reloadAll() {
+    const [bRes, aRes] = await Promise.all([
+      fetch("/api/bootstrap", { cache: "no-store" }),
+      fetch("/api/admin/analytics", { cache: "no-store" }),
+    ]);
+    if (bRes.ok) {
+      const b = await bRes.json();
+      setBootstrap(b);
+      setSettingsForm(b.settings);
+    }
+    if (aRes.ok) {
+      setAnalytics(await aRes.json());
+    }
+  }
+
+  async function handleSaveSettings(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/admin/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(settingsForm),
+    });
+    if (res.ok) {
+      notify("Pengaturan pajak, layanan, happy hour, dan loyalitas disimpan!");
+      await reloadAll();
+    }
+  }
+
+  async function handleCreateProduct(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/admin/products", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...newProd,
+        price: Number(newProd.price),
+        modifiers: newProd.modifiers
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+      }),
+    });
+    if (res.ok) {
+      setNewProd((p) => ({ ...p, name: "", combo_items: "" }));
+      notify("Menu baru berhasil ditambahkan!");
+      await reloadAll();
+    }
+  }
+
+  async function toggleProductAvailability(prod: Product) {
+    await fetch("/api/admin/products", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: prod.id, available: !prod.available }),
+    });
+    await reloadAll();
+  }
+
+  async function deleteProduct(id: string) {
+    await fetch(`/api/admin/products?id=${id}`, { method: "DELETE" });
+    notify("Menu dihapus");
+    await reloadAll();
+  }
+
+  async function handleCreateTable(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/tables", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...newTable,
+        seats: Number(newTable.seats),
+        pos_x: Number(newTable.pos_x),
+        pos_y: Number(newTable.pos_y),
+      }),
+    });
+    if (res.ok) {
+      setNewTable((t) => ({ ...t, name: "" }));
+      notify("Meja baru berhasil ditambahkan ke denah lantai!");
+      await reloadAll();
+    }
+  }
+
+  async function deleteTable(id: string) {
+    await fetch(`/api/tables?id=${id}`, { method: "DELETE" });
+    notify("Meja dihapus");
+    await reloadAll();
+  }
+
+  async function handleCreatePromo(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/admin/promos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "promo", ...newPromo }),
+    });
+    if (res.ok) {
+      setNewPromo((p) => ({ ...p, code: "", name: "" }));
+      notify("Promo baru ditambahkan!");
+      await reloadAll();
+    }
+  }
+
+  async function handleCreateMember(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/admin/promos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "member", ...newMember }),
+    });
+    if (res.ok) {
+      setNewMember({ name: "", phone: "", points: "10" });
+      notify("Member loyalitas baru terdaftar!");
+      await reloadAll();
+    }
+  }
+
+  async function handleCreateGiftCard(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/admin/promos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "gift_card", ...newGiftCard }),
+    });
+    if (res.ok) {
+      setNewGiftCard({ code: "", balance: "100000" });
+      notify("Gift card baru diterbitkan!");
+      await reloadAll();
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F4F5F7] flex flex-col">
+      <TopNav user={user} />
+
+      <main className="flex-1 max-w-[1600px] w-full mx-auto p-4 sm:p-6 space-y-5">
+        {analytics.dbMode.isEphemeralVercel && (
+          <div className="bg-amber-50 border border-amber-300 text-amber-950 p-4 rounded-2xl flex items-start gap-3 text-xs">
+            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold">Mode Demo Vercel (Penyimpanan Sementara /tmp)</p>
+              <p className="mt-0.5">
+                Agar data transaksi & menu tersimpan permanen di Vercel, tambahkan{" "}
+                <code className="bg-white px-1 py-0.5 rounded border">DATABASE_URL</code> &{" "}
+                <code className="bg-white px-1 py-0.5 rounded border">DATABASE_AUTH_TOKEN</code>{" "}
+                dari Turso (turso.tech) di Environment Variables proyek Vercel Anda.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {statusMsg && (
+          <div className="bg-emerald-600 text-white px-4 py-3 rounded-xl text-sm font-semibold shadow">
+            {statusMsg}
+          </div>
+        )}
+
+        {/* Admin Tabs */}
+        <div className="bg-white p-2 rounded-2xl border border-gray-200 shadow-sm flex flex-wrap gap-1.5">
+          {[
+            { id: "overview", label: "Laporan & Transaksi", icon: BarChart3 },
+            { id: "menu", label: "Menu & Kombo", icon: Coffee },
+            { id: "tables", label: "Denah Meja & QR", icon: LayoutGrid },
+            { id: "taxes", label: "Pajak, Layanan & Happy Hour", icon: Percent },
+            { id: "loyalty", label: "Promo, Member & Gift Card", icon: Gift },
+          ].map((t) => {
+            const Icon = t.icon;
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id as typeof tab)}
+                className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition ${
+                  active
+                    ? "bg-[#714B67] text-white shadow-sm"
+                    : "text-gray-600 hover:bg-gray-100"
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* TAB 1: OVERVIEW & REPORTS */}
+        {tab === "overview" && (
+          <div className="space-y-5">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm">
+                <p className="text-xs font-semibold text-gray-500">Total Omzet (Lunas)</p>
+                <p className="text-2xl font-extrabold text-[#714B67] mt-1">
+                  {formatIDR(analytics.kpis.totalRevenue)}
+                </p>
+                <p className="text-xs text-gray-500 mt-1">
+                  {analytics.kpis.totalOrders} transaksi selesai •{" "}
+                  {analytics.kpis.openOrdersCount} meja aktif
+                </p>
+              </div>
+
+              <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm">
+                <p className="text-xs font-semibold text-gray-500">Rata-Rata Struk</p>
+                <p className="text-2xl font-extrabold text-[#017E84] mt-1">
+                  {formatIDR(analytics.kpis.avgTicket)}
+                </p>
+                <p className="text-xs text-gray-500 mt-1">Per transaksi lunas</p>
+              </div>
+
+              <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm">
+                <p className="text-xs font-semibold text-gray-500">Pajak & Biaya Layanan</p>
+                <p className="text-2xl font-extrabold text-gray-900 mt-1">
+                  {formatIDR(analytics.kpis.totalTax + analytics.kpis.totalService)}
+                </p>
+                <p className="text-xs text-gray-500 mt-1">
+                  Pajak {formatIDR(analytics.kpis.totalTax)} • Service{" "}
+                  {formatIDR(analytics.kpis.totalService)}
+                </p>
+              </div>
+
+              <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm">
+                <p className="text-xs font-semibold text-gray-500">Total Uang Tip</p>
+                <p className="text-2xl font-extrabold text-amber-600 mt-1">
+                  {formatIDR(analytics.kpis.totalTips)}
+                </p>
+                <p className="text-xs text-gray-500 mt-1">
+                  Database:{" "}
+                  {analytics.dbMode.isTurso
+                    ? "Turso Cloud"
+                    : analytics.dbMode.isEphemeralVercel
+                    ? "Vercel Demo (/tmp)"
+                    : "SQLite Lokal"}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+                <h3 className="font-bold text-sm text-gray-900 mb-3">
+                  Produk Terlaris
+                </h3>
+                <div className="space-y-2.5">
+                  {analytics.topProducts.map((p) => (
+                    <div
+                      key={p.product_name}
+                      className="flex items-center justify-between text-xs border-b border-gray-100 pb-2"
+                    >
+                      <div>
+                        <span className="font-bold text-gray-800">{p.product_name}</span>
+                        <span className="ml-2 text-[10px] uppercase px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">
+                          {p.station}
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="font-bold text-[#714B67]">
+                          {p.total_qty} terjual
+                        </span>
+                        <p className="text-[11px] text-gray-500">
+                          {formatIDR(p.total_rev)}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+                <h3 className="font-bold text-sm text-gray-900 mb-3">
+                  Rekap Metode Pembayaran
+                </h3>
+                <div className="space-y-2.5">
+                  {analytics.paymentByMethod.map((m) => (
+                    <div
+                      key={m.method}
+                      className="flex items-center justify-between text-xs border-b border-gray-100 pb-2"
+                    >
+                      <span className="font-bold uppercase text-gray-700">
+                        {m.method} ({m.count}x)
+                      </span>
+                      <span className="font-extrabold text-[#017E84]">
+                        {formatIDR(m.total)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm overflow-x-auto">
+              <h3 className="font-bold text-sm text-gray-900 mb-3">
+                Riwayat Transaksi Terbaru
+              </h3>
+              <table className="w-full text-xs text-left">
+                <thead className="text-gray-500 border-b">
+                  <tr>
+                    <th className="py-2">No. Order</th>
+                    <th className="py-2">Waktu</th>
+                    <th className="py-2">Tipe / Meja</th>
+                    <th className="py-2">Sumber</th>
+                    <th className="py-2">Total (+Tip)</th>
+                    <th className="py-2 text-right">Struk</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {analytics.recentOrders.map((ord) => (
+                    <tr key={ord.id} className="hover:bg-gray-50">
+                      <td className="py-2.5 font-mono font-bold">{ord.order_number}</td>
+                      <td className="py-2.5">{formatDateTime(ord.updated_at)}</td>
+                      <td className="py-2.5">
+                        {ord.order_type === "dine_in" ? "Dine-In" : "Takeaway"}
+                        {ord.table_name ? ` (${ord.table_name})` : ""}
+                      </td>
+                      <td className="py-2.5 uppercase text-[10px] font-bold">
+                        {ord.source}
+                      </td>
+                      <td className="py-2.5 font-bold text-[#714B67]">
+                        {formatIDR(ord.total + ord.tip_amount)}
+                      </td>
+                      <td className="py-2.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setReceiptOrder(ord)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border hover:bg-gray-100"
+                        >
+                          <Printer className="w-3.5 h-3.5" /> Struk
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: MENU & COMBO */}
+        {tab === "menu" && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <form
+              onSubmit={handleCreateProduct}
+              className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-3 h-fit"
+            >
+              <h3 className="font-bold text-sm text-gray-900">Tambah Menu / Paket Kombo</h3>
+              <input
+                type="text"
+                required
+                placeholder="Nama menu (cth: Hazelnut Latte)"
+                value={newProd.name}
+                onChange={(e) => setNewProd({ ...newProd, name: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border text-xs"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={newProd.category_id}
+                  onChange={(e) => setNewProd({ ...newProd, category_id: e.target.value })}
+                  className="px-3 py-2 rounded-xl border text-xs"
+                >
+                  {bootstrap.categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="number"
+                  required
+                  placeholder="Harga (Rp)"
+                  value={newProd.price}
+                  onChange={(e) => setNewProd({ ...newProd, price: e.target.value })}
+                  className="px-3 py-2 rounded-xl border text-xs"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={newProd.station}
+                  onChange={(e) =>
+                    setNewProd({ ...newProd, station: e.target.value as "bar" | "kitchen" })
+                  }
+                  className="px-3 py-2 rounded-xl border text-xs"
+                >
+                  <option value="bar">Stasiun Bar (Barista)</option>
+                  <option value="kitchen">Stasiun Dapur (Kitchen)</option>
+                </select>
+                <input
+                  type="text"
+                  placeholder="Emoji (cth: ☕)"
+                  value={newProd.image_emoji}
+                  onChange={(e) => setNewProd({ ...newProd, image_emoji: e.target.value })}
+                  className="px-3 py-2 rounded-xl border text-xs"
+                />
+              </div>
+              <input
+                type="text"
+                placeholder="Modifier cepat (pisahkan koma)"
+                value={newProd.modifiers}
+                onChange={(e) => setNewProd({ ...newProd, modifiers: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border text-xs"
+              />
+              <label className="flex items-center gap-2 text-xs font-semibold">
+                <input
+                  type="checkbox"
+                  checked={newProd.is_combo}
+                  onChange={(e) => setNewProd({ ...newProd, is_combo: e.target.checked })}
+                />
+                Tandai sebagai Paket Kombo
+              </label>
+              {newProd.is_combo && (
+                <input
+                  type="text"
+                  placeholder="Isi kombo (cth: 1x Latte + 1x Croissant)"
+                  value={newProd.combo_items}
+                  onChange={(e) => setNewProd({ ...newProd, combo_items: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border text-xs"
+                />
+              )}
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-xl bg-[#714B67] text-white text-xs font-bold flex items-center justify-center gap-1.5"
+              >
+                <Plus className="w-4 h-4" /> Simpan Menu
+              </button>
+            </form>
+
+            <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-200 p-5 shadow-sm overflow-x-auto">
+              <h3 className="font-bold text-sm text-gray-900 mb-3">
+                Daftar Produk & Kombo ({bootstrap.products.length})
+              </h3>
+              <table className="w-full text-xs text-left">
+                <thead className="border-b text-gray-500">
+                  <tr>
+                    <th className="py-2">Menu</th>
+                    <th className="py-2">Stasiun</th>
+                    <th className="py-2">Harga</th>
+                    <th className="py-2">Status</th>
+                    <th className="py-2 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {bootstrap.products.map((p) => (
+                    <tr key={p.id}>
+                      <td className="py-2.5">
+                        <span className="font-bold">
+                          {p.image_emoji} {p.name}
+                        </span>
+                        {p.is_combo && (
+                          <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-bold">
+                            Kombo
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 uppercase text-[10px] font-bold">{p.station}</td>
+                      <td className="py-2.5 font-bold">{formatIDR(p.price)}</td>
+                      <td className="py-2.5">
+                        <button
+                          type="button"
+                          onClick={() => toggleProductAvailability(p)}
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            p.available
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-red-100 text-red-700"
+                          }`}
+                        >
+                          {p.available ? "Tersedia" : "Habis"}
+                        </button>
+                      </td>
+                      <td className="py-2.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => deleteProduct(p.id)}
+                          className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: TABLES & QR */}
+        {tab === "tables" && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <form
+              onSubmit={handleCreateTable}
+              className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-3 h-fit"
+            >
+              <h3 className="font-bold text-sm text-gray-900">Tambah Meja ke Denah</h3>
+              <select
+                value={newTable.floor_id}
+                onChange={(e) => setNewTable({ ...newTable, floor_id: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border text-xs"
+              >
+                {bootstrap.floors.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                required
+                placeholder="Nama Meja (cth: T07 / VIP-2)"
+                value={newTable.name}
+                onChange={(e) => setNewTable({ ...newTable, name: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border text-xs"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  placeholder="Jumlah Kursi"
+                  value={newTable.seats}
+                  onChange={(e) => setNewTable({ ...newTable, seats: e.target.value })}
+                  className="px-3 py-2 rounded-xl border text-xs"
+                />
+                <select
+                  value={newTable.shape}
+                  onChange={(e) =>
+                    setNewTable({
+                      ...newTable,
+                      shape: e.target.value as "square" | "round" | "rect",
+                    })
+                  }
+                  className="px-3 py-2 rounded-xl border text-xs"
+                >
+                  <option value="square">Kotak</option>
+                  <option value="round">Bulat</option>
+                  <option value="rect">Persegi Panjang</option>
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  placeholder="Posisi X (px)"
+                  value={newTable.pos_x}
+                  onChange={(e) => setNewTable({ ...newTable, pos_x: e.target.value })}
+                  className="px-3 py-2 rounded-xl border text-xs"
+                />
+                <input
+                  type="number"
+                  placeholder="Posisi Y (px)"
+                  value={newTable.pos_y}
+                  onChange={(e) => setNewTable({ ...newTable, pos_y: e.target.value })}
+                  className="px-3 py-2 rounded-xl border text-xs"
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-xl bg-[#017E84] text-white text-xs font-bold"
+              >
+                + Tambah Meja & Generate QR
+              </button>
+            </form>
+
+            <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              {bootstrap.tables.map((t) => (
+                <div
+                  key={t.id}
+                  className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm flex flex-col items-center text-center gap-2"
+                >
+                  <div className="w-full flex items-center justify-between text-xs">
+                    <span className="font-extrabold text-sm text-[#714B67]">
+                      Meja {t.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => deleteTable(t.id)}
+                      className="text-red-500 hover:bg-red-50 p-1 rounded"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <img
+                    src={`/api/qr?url=${encodeURIComponent(
+                      typeof window !== "undefined"
+                        ? `${window.location.origin}/order/${t.id}`
+                        : `/order/${t.id}`
+                    )}`}
+                    alt={`QR ${t.name}`}
+                    className="w-28 h-28 border rounded-xl p-1"
+                  />
+                  <p className="text-[11px] text-gray-500">
+                    {t.seats} Kursi • Posisi ({t.pos_x}, {t.pos_y})
+                  </p>
+                  <a
+                    href={`/order/${t.id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="w-full py-1.5 rounded-lg bg-purple-50 text-[#714B67] text-xs font-bold flex items-center justify-center gap-1 hover:bg-purple-100"
+                  >
+                    <QrCode className="w-3.5 h-3.5" /> Buka Link Self-Order
+                  </a>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: TAXES, SERVICE, HAPPY HOUR & LOYALTY CONFIG */}
+        {tab === "taxes" && (
+          <form
+            onSubmit={handleSaveSettings}
+            className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm max-w-3xl space-y-6"
+          >
+            <h3 className="font-bold text-base text-gray-900">
+              Konfigurasi Pajak Dine-In vs Takeaway, Happy Hour & Poin Loyalitas
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">
+                  Nama Kafe
+                </label>
+                <input
+                  type="text"
+                  value={settingsForm.cafe_name}
+                  onChange={(e) =>
+                    setSettingsForm({ ...settingsForm, cafe_name: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">
+                  Alamat Struk
+                </label>
+                <input
+                  type="text"
+                  value={settingsForm.cafe_address}
+                  onChange={(e) =>
+                    setSettingsForm({ ...settingsForm, cafe_address: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">
+                  Telepon
+                </label>
+                <input
+                  type="text"
+                  value={settingsForm.cafe_phone}
+                  onChange={(e) =>
+                    setSettingsForm({ ...settingsForm, cafe_phone: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-purple-50/50 p-4 rounded-xl border border-purple-100">
+              <div>
+                <label className="block text-xs font-bold text-[#714B67] mb-1">
+                  Pajak Dine-In (%)
+                </label>
+                <input
+                  type="number"
+                  value={settingsForm.dine_in_tax_rate}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      dine_in_tax_rate: Number(e.target.value),
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border bg-white text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#714B67] mb-1">
+                  Biaya Layanan Dine-In (%)
+                </label>
+                <input
+                  type="number"
+                  value={settingsForm.dine_in_service_rate}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      dine_in_service_rate: Number(e.target.value),
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border bg-white text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#017E84] mb-1">
+                  Pajak Takeaway (%)
+                </label>
+                <input
+                  type="number"
+                  value={settingsForm.takeaway_tax_rate}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      takeaway_tax_rate: Number(e.target.value),
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border bg-white text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#017E84] mb-1">
+                  Biaya Layanan Takeaway (%)
+                </label>
+                <input
+                  type="number"
+                  value={settingsForm.takeaway_service_rate}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      takeaway_service_rate: Number(e.target.value),
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border bg-white text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-pink-50/50 p-4 rounded-xl border border-pink-100">
+              <div className="sm:col-span-3 flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={settingsForm.happy_hour_enabled}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      happy_hour_enabled: e.target.checked,
+                    })
+                  }
+                />
+                <span className="text-xs font-bold text-pink-900">
+                  Aktifkan Happy Hour Otomatis
+                </span>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Diskon (%)</label>
+                <input
+                  type="number"
+                  value={settingsForm.happy_hour_discount}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      happy_hour_discount: Number(e.target.value),
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border bg-white text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Jam Mulai</label>
+                <input
+                  type="time"
+                  value={settingsForm.happy_hour_start}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      happy_hour_start: e.target.value,
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border bg-white text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Jam Selesai</label>
+                <input
+                  type="time"
+                  value={settingsForm.happy_hour_end}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      happy_hour_end: e.target.value,
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border bg-white text-xs"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="px-6 py-2.5 rounded-xl bg-[#714B67] hover:bg-[#5A3B52] text-white text-sm font-bold"
+            >
+              Simpan Pengaturan
+            </button>
+          </form>
+        )}
+
+        {/* TAB 5: PROMOS, LOYALTY MEMBERS & GIFT CARDS */}
+        {tab === "loyalty" && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            {/* Promos */}
+            <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
+              <h3 className="font-bold text-sm flex items-center gap-2 text-[#714B67]">
+                <Tag className="w-4 h-4" /> Kode Promo
+              </h3>
+              <form onSubmit={handleCreatePromo} className="space-y-2">
+                <input
+                  type="text"
+                  required
+                  placeholder="Kode (cth: PAGI20)"
+                  value={newPromo.code}
+                  onChange={(e) => setNewPromo({ ...newPromo, code: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border text-xs uppercase"
+                />
+                <input
+                  type="text"
+                  required
+                  placeholder="Nama Promo"
+                  value={newPromo.name}
+                  onChange={(e) => setNewPromo({ ...newPromo, name: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border text-xs"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={newPromo.discount_type}
+                    onChange={(e) =>
+                      setNewPromo({
+                        ...newPromo,
+                        discount_type: e.target.value as "percent" | "fixed",
+                      })
+                    }
+                    className="px-3 py-2 rounded-xl border text-xs"
+                  >
+                    <option value="percent">Persen (%)</option>
+                    <option value="fixed">Nominal (Rp)</option>
+                  </select>
+                  <input
+                    type="number"
+                    value={newPromo.discount_value}
+                    onChange={(e) =>
+                      setNewPromo({ ...newPromo, discount_value: e.target.value })
+                    }
+                    className="px-3 py-2 rounded-xl border text-xs"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-2 rounded-xl bg-[#714B67] text-white text-xs font-bold"
+                >
+                  + Buat Promo
+                </button>
+              </form>
+              <div className="space-y-2 pt-2 border-t text-xs">
+                {bootstrap.promos.map((p) => (
+                  <div
+                    key={p.id}
+                    className="flex items-center justify-between p-2.5 rounded-xl bg-gray-50"
+                  >
+                    <div>
+                      <span className="font-mono font-bold text-[#714B67]">{p.code}</span>
+                      <p className="text-[11px] text-gray-500">{p.name}</p>
+                    </div>
+                    <span className="font-bold">
+                      {p.discount_type === "percent"
+                        ? `${p.discount_value}%`
+                        : formatIDR(p.discount_value)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Members */}
+            <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
+              <h3 className="font-bold text-sm flex items-center gap-2 text-[#017E84]">
+                <Users className="w-4 h-4" /> Member Loyalitas
+              </h3>
+              <form onSubmit={handleCreateMember} className="space-y-2">
+                <input
+                  type="text"
+                  required
+                  placeholder="Nama Member"
+                  value={newMember.name}
+                  onChange={(e) => setNewMember({ ...newMember, name: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border text-xs"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    required
+                    placeholder="No. HP"
+                    value={newMember.phone}
+                    onChange={(e) => setNewMember({ ...newMember, phone: e.target.value })}
+                    className="px-3 py-2 rounded-xl border text-xs"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Poin Awal"
+                    value={newMember.points}
+                    onChange={(e) => setNewMember({ ...newMember, points: e.target.value })}
+                    className="px-3 py-2 rounded-xl border text-xs"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-2 rounded-xl bg-[#017E84] text-white text-xs font-bold"
+                >
+                  + Daftar Member
+                </button>
+              </form>
+              <div className="space-y-2 pt-2 border-t text-xs">
+                {bootstrap.members.map((m) => (
+                  <div
+                    key={m.id}
+                    className="flex items-center justify-between p-2.5 rounded-xl bg-gray-50"
+                  >
+                    <div>
+                      <span className="font-bold">{m.name}</span>
+                      <p className="text-[11px] text-gray-500">
+                        {m.phone} • {m.tier}
+                      </p>
+                    </div>
+                    <span className="font-extrabold text-[#017E84]">{m.points} pts</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Gift Cards */}
+            <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
+              <h3 className="font-bold text-sm flex items-center gap-2 text-amber-700">
+                <Gift className="w-4 h-4" /> Kartu Hadiah (Gift Card)
+              </h3>
+              <form onSubmit={handleCreateGiftCard} className="space-y-2">
+                <input
+                  type="text"
+                  required
+                  placeholder="Kode (cth: GC-LEBARAN-200K)"
+                  value={newGiftCard.code}
+                  onChange={(e) => setNewGiftCard({ ...newGiftCard, code: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border text-xs uppercase font-mono"
+                />
+                <input
+                  type="number"
+                  required
+                  placeholder="Saldo Awal (Rp)"
+                  value={newGiftCard.balance}
+                  onChange={(e) => setNewGiftCard({ ...newGiftCard, balance: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border text-xs"
+                />
+                <button
+                  type="submit"
+                  className="w-full py-2 rounded-xl bg-amber-600 text-white text-xs font-bold"
+                >
+                  + Terbitkan Gift Card
+                </button>
+              </form>
+              <div className="space-y-2 pt-2 border-t text-xs">
+                {bootstrap.giftCards.map((g) => (
+                  <div
+                    key={g.id}
+                    className="flex items-center justify-between p-2.5 rounded-xl bg-amber-50/70 border border-amber-100"
+                  >
+                    <div>
+                      <span className="font-mono font-bold text-amber-900">{g.code}</span>
+                      <p className="text-[11px] text-amber-700">
+                        Awal: {formatIDR(g.initial_balance)}
+                      </p>
+                    </div>
+                    <span className="font-extrabold text-amber-900">
+                      {formatIDR(g.balance)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      <ReceiptModal
+        order={receiptOrder}
+        settings={bootstrap.settings}
+        onClose={() => setReceiptOrder(null)}
+      />
+    </div>
+  );
+}
