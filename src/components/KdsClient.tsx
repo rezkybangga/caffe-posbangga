@@ -12,7 +12,7 @@ import {
   QrCode,
 } from "lucide-react";
 import SidebarNav from "./SidebarNav";
-import type { SessionUser } from "@/lib/types";
+import type { CafeSettings, SessionUser } from "@/lib/types";
 import { formatTime } from "@/lib/format";
 
 interface KdsTicket {
@@ -31,7 +31,13 @@ interface KdsTicket {
   created_at: string;
 }
 
-export default function KdsClient({ user }: { user: SessionUser }) {
+export default function KdsClient({
+  user,
+  initialSettings,
+}: {
+  user: SessionUser;
+  initialSettings?: CafeSettings;
+}) {
   const [station, setStation] = useState<"all" | "bar" | "kitchen">("all");
   const [tickets, setTickets] = useState<KdsTicket[]>([]);
   const [loading, setLoading] = useState(true);
@@ -75,7 +81,14 @@ export default function KdsClient({ user }: { user: SessionUser }) {
 
   return (
     <div className="min-h-screen bg-[#181920] text-white flex flex-col lg:flex-row">
-      <SidebarNav user={user} />
+      <SidebarNav
+        user={user}
+        branding={{
+          title: initialSettings?.sidebar_title,
+          subtitle: initialSettings?.sidebar_subtitle,
+          logo: initialSettings?.cafe_logo,
+        }}
+      />
 
       <main className="flex-1 min-w-0 max-w-[1600px] w-full mx-auto p-4 sm:p-6 space-y-5">
         {/* KDS Toolbar */}

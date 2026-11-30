@@ -11,6 +11,9 @@ export interface CafeSettings {
   cafe_name: string;
   cafe_address: string;
   cafe_phone: string;
+  sidebar_title: string;
+  sidebar_subtitle: string;
+  cafe_logo: string;
   dine_in_tax_rate: number;
   dine_in_service_rate: number;
   takeaway_tax_rate: number;

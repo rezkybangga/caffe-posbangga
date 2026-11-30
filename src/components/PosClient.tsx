@@ -677,6 +677,11 @@ export default function PosClient({
     <div className="min-h-screen flex flex-col lg:flex-row bg-[#F4F5F7]">
       <SidebarNav
         user={user}
+        branding={{
+          title: data.settings.sidebar_title,
+          subtitle: data.settings.sidebar_subtitle,
+          logo: data.settings.cafe_logo,
+        }}
         isOffline={isOffline}
         onToggleOfflineSim={() => setSimulatedOffline((v) => !v)}
         pendingSyncCount={offlineQueue.length}

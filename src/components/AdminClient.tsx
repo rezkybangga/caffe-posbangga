@@ -5,12 +5,14 @@ import {
   AlertTriangle,
   Coffee,
   Gift,
+  Image as ImageIcon,
   Pencil,
   Plus,
   Printer,
   QrCode,
   Tag,
   Trash2,
+  Upload,
   Users,
   X,
 } from "lucide-react";
@@ -153,6 +155,32 @@ export default function AdminClient({
     }
   }
 
+  function handleLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new window.Image();
+      img.onload = () => {
+        const maxDim = 192;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL("image/png");
+          setSettingsForm((prev) => ({ ...prev, cafe_logo: dataUrl }));
+        }
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  }
+
   async function handleSaveSettings(e: React.FormEvent) {
     e.preventDefault();
     const res = await fetch("/api/admin/settings", {
@@ -161,8 +189,15 @@ export default function AdminClient({
       body: JSON.stringify(settingsForm),
     });
     if (res.ok) {
-      notify("Pengaturan pajak, layanan, happy hour, dan loyalitas disimpan!");
+      const json = await res.json();
+      window.dispatchEvent(
+        new CustomEvent("cafe-branding-updated", { detail: json.settings })
+      );
+      notify("Pengaturan berhasil disimpan!");
       await reloadAll();
+    } else {
+      const err = await res.json().catch(() => ({}));
+      notify(err.error || "Gagal menyimpan pengaturan");
     }
   }
 
@@ -317,12 +352,18 @@ export default function AdminClient({
     tables: "Denah Meja & QR Self-Ordering",
     taxes: "Pajak, Layanan, Happy Hour & Profil Kafe",
     loyalty: "Promo, Member Loyalitas & Gift Card",
+    settings: "Pengaturan Aplikasi & Branding Kafe",
   };
 
   return (
     <div className="min-h-screen bg-[#F4F5F7] flex flex-col lg:flex-row">
       <SidebarNav
         user={user}
+        branding={{
+          title: bootstrap.settings.sidebar_title,
+          subtitle: bootstrap.settings.sidebar_subtitle,
+          logo: bootstrap.settings.cafe_logo,
+        }}
         activeAdminTab={tab}
         onSelectAdminTab={setTab}
       />
@@ -1092,6 +1133,193 @@ export default function AdminClient({
                   </div>
                 ))}
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 6: SETTINGS / BRANDING */}
+        {tab === "settings" && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <form
+              onSubmit={handleSaveSettings}
+              className="lg:col-span-2 bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-5"
+            >
+              <div>
+                <h3 className="font-bold text-base text-gray-900">
+                  Identitas Aplikasi, Sidebar & Logo Kafe
+                </h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Ubah nama aplikasi di sidebar (menggantikan &quot;Kopi Nusantara&quot; &amp; &quot;Odoo Cafe POS&quot;) serta upload logo kafe Anda.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Nama Utama di Sidebar
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="cth: Kopi Nusantara"
+                    value={settingsForm.sidebar_title}
+                    onChange={(e) =>
+                      setSettingsForm({
+                        ...settingsForm,
+                        sidebar_title: e.target.value,
+                      })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Subjudul di Sidebar
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="cth: Odoo Cafe POS"
+                    value={settingsForm.sidebar_subtitle}
+                    onChange={(e) =>
+                      setSettingsForm({
+                        ...settingsForm,
+                        sidebar_subtitle: e.target.value,
+                      })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-gray-100">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Nama Kafe (Struk &amp; Self-Order)
+                  </label>
+                  <input
+                    type="text"
+                    value={settingsForm.cafe_name}
+                    onChange={(e) =>
+                      setSettingsForm({ ...settingsForm, cafe_name: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Alamat Kafe
+                  </label>
+                  <input
+                    type="text"
+                    value={settingsForm.cafe_address}
+                    onChange={(e) =>
+                      setSettingsForm({ ...settingsForm, cafe_address: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Nomor Telepon
+                  </label>
+                  <input
+                    type="text"
+                    value={settingsForm.cafe_phone}
+                    onChange={(e) =>
+                      setSettingsForm({ ...settingsForm, cafe_phone: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Upload Logo */}
+              <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-3">
+                <label className="block text-xs font-bold text-gray-800">
+                  Upload Gambar Ikon / Logo Kafe
+                </label>
+                <div className="flex flex-wrap items-center gap-4">
+                  <div className="w-16 h-16 rounded-2xl bg-[#5B3952] flex items-center justify-center overflow-hidden border border-purple-300 shadow-sm shrink-0">
+                    {settingsForm.cafe_logo ? (
+                      <img
+                        src={settingsForm.cafe_logo}
+                        alt="Logo Kafe"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <Coffee className="w-8 h-8 text-amber-300" />
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="cursor-pointer px-4 py-2 rounded-xl bg-white border border-gray-300 hover:bg-gray-100 text-xs font-bold text-gray-800 inline-flex items-center gap-2 shadow-sm">
+                      <Upload className="w-4 h-4 text-[#714B67]" />
+                      Pilih Gambar (PNG / JPG / WebP)
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleLogoUpload}
+                        className="hidden"
+                      />
+                    </label>
+
+                    {settingsForm.cafe_logo && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSettingsForm({ ...settingsForm, cafe_logo: "" })
+                        }
+                        className="px-3 py-2 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-100"
+                      >
+                        Reset Ikon Default
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <p className="text-[11px] text-gray-500">
+                  Gambar otomatis disesuaikan ukurannya dan disimpan ke database agar langsung tampil di semua perangkat.
+                </p>
+              </div>
+
+              <button
+                type="submit"
+                className="px-6 py-2.5 rounded-xl bg-[#714B67] hover:bg-[#5A3B52] text-white text-sm font-bold shadow-sm"
+              >
+                Simpan Pengaturan Tampilan
+              </button>
+            </form>
+
+            {/* Live Preview Card */}
+            <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-3 h-fit">
+              <div className="flex items-center gap-2 text-xs font-bold text-gray-700">
+                <ImageIcon className="w-4 h-4 text-[#714B67]" />
+                Pratinjau Header Sidebar
+              </div>
+              <div className="rounded-xl bg-[#5B3952] text-white p-4 flex items-center gap-3 shadow-inner">
+                <div className="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0 overflow-hidden">
+                  {settingsForm.cafe_logo ? (
+                    <img
+                      src={settingsForm.cafe_logo}
+                      alt="Preview"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <Coffee className="w-6 h-6 text-amber-300" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="font-bold text-sm leading-tight truncate">
+                    {settingsForm.sidebar_title || "Kopi Nusantara"}
+                  </p>
+                  <p className="text-[11px] text-purple-200/80 truncate">
+                    {settingsForm.sidebar_subtitle || "Odoo Cafe POS"}
+                  </p>
+                </div>
+              </div>
+              <p className="text-[11px] text-gray-500">
+                Klik <strong>Simpan Pengaturan Tampilan</strong> untuk menerapkan perubahan ke sidebar secara langsung.
+              </p>
             </div>
           </div>
         )}

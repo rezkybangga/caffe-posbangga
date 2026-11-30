@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -16,6 +16,7 @@ import {
   Percent,
   QrCode,
   RefreshCw,
+  Settings,
   ShieldCheck,
   Wifi,
   WifiOff,
@@ -23,10 +24,23 @@ import {
 } from "lucide-react";
 import type { SessionUser } from "@/lib/types";
 
-export type AdminTabId = "overview" | "menu" | "tables" | "taxes" | "loyalty";
+export type AdminTabId =
+  | "overview"
+  | "menu"
+  | "tables"
+  | "taxes"
+  | "loyalty"
+  | "settings";
+
+export interface SidebarBranding {
+  title?: string;
+  subtitle?: string;
+  logo?: string;
+}
 
 interface SidebarNavProps {
   user: SessionUser;
+  branding?: SidebarBranding;
   activeAdminTab?: AdminTabId;
   onSelectAdminTab?: (tab: AdminTabId) => void;
   isOffline?: boolean;
@@ -46,10 +60,12 @@ const ADMIN_SUBMENUS: Array<{
   { id: "tables", label: "Denah Meja & QR", icon: LayoutGrid },
   { id: "taxes", label: "Pajak & Happy Hour", icon: Percent },
   { id: "loyalty", label: "Promo, Member & Gift", icon: Gift },
+  { id: "settings", label: "Pengaturan", icon: Settings },
 ];
 
 export default function SidebarNav({
   user,
+  branding,
   activeAdminTab,
   onSelectAdminTab,
   isOffline = false,
@@ -62,6 +78,39 @@ export default function SidebarNav({
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [brand, setBrand] = useState({
+    title: branding?.title || "Kopi Nusantara",
+    subtitle: branding?.subtitle || "Odoo Cafe POS",
+    logo: branding?.logo || "",
+  });
+
+  useEffect(() => {
+    setBrand({
+      title: branding?.title || "Kopi Nusantara",
+      subtitle: branding?.subtitle || "Odoo Cafe POS",
+      logo: branding?.logo || "",
+    });
+  }, [branding?.title, branding?.subtitle, branding?.logo]);
+
+  useEffect(() => {
+    function handleBrandingEvent(e: Event) {
+      const detail = (e as CustomEvent).detail as {
+        sidebar_title?: string;
+        sidebar_subtitle?: string;
+        cafe_logo?: string;
+      };
+      if (detail) {
+        setBrand({
+          title: detail.sidebar_title || "Kopi Nusantara",
+          subtitle: detail.sidebar_subtitle || "Odoo Cafe POS",
+          logo: detail.cafe_logo || "",
+        });
+      }
+    }
+    window.addEventListener("cafe-branding-updated", handleBrandingEvent);
+    return () =>
+      window.removeEventListener("cafe-branding-updated", handleBrandingEvent);
+  }, []);
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -89,16 +138,24 @@ export default function SidebarNav({
             onClick={() => setMobileOpen(false)}
             className="flex items-center gap-2.5 min-w-0"
           >
-            <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-              <Coffee className="w-5 h-5 text-amber-300" />
+            <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0 overflow-hidden">
+              {brand.logo ? (
+                <img
+                  src={brand.logo}
+                  alt={brand.title}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <Coffee className="w-5 h-5 text-amber-300" />
+              )}
             </div>
             {!compact && (
               <div className="truncate">
                 <p className="font-bold text-sm leading-tight truncate">
-                  Kopi Nusantara
+                  {brand.title}
                 </p>
                 <p className="text-[10px] text-purple-200/80 truncate">
-                  Odoo Cafe POS
+                  {brand.subtitle}
                 </p>
               </div>
             )}
@@ -294,7 +351,7 @@ export default function SidebarNav({
           >
             <Menu className="w-5 h-5" />
           </button>
-          <span className="font-bold text-sm">Kopi Nusantara POS</span>
+          <span className="font-bold text-sm truncate">{brand.title}</span>
         </div>
 
         <div className="flex items-center gap-2">

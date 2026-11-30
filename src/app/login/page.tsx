@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Coffee, Lock, User, ArrowRight, QrCode, ShieldCheck } from "lucide-react";
 import Link from "next/link";
@@ -11,6 +11,28 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [brand, setBrand] = useState({
+    title: "Kopi Nusantara POS",
+    subtitle: "Odoo-Style Cafe Cashier, KDS & Admin Suite",
+    logo: "",
+  });
+
+  useEffect(() => {
+    fetch("/api/admin/settings")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.settings) {
+          setBrand({
+            title: data.settings.sidebar_title || "Kopi Nusantara POS",
+            subtitle:
+              data.settings.sidebar_subtitle ||
+              "Odoo-Style Cafe Cashier, KDS & Admin Suite",
+            logo: data.settings.cafe_logo || "",
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -41,14 +63,20 @@ export default function LoginPage() {
       <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden border border-white/10">
         <div className="bg-[#714B67] px-8 py-7 text-white">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-white/15 flex items-center justify-center">
-              <Coffee className="w-7 h-7 text-amber-300" />
+            <div className="w-12 h-12 rounded-xl bg-white/15 flex items-center justify-center overflow-hidden shrink-0">
+              {brand.logo ? (
+                <img
+                  src={brand.logo}
+                  alt={brand.title}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <Coffee className="w-7 h-7 text-amber-300" />
+              )}
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight">Kopi Nusantara POS</h1>
-              <p className="text-xs text-purple-100/90">
-                Odoo-Style Cafe Cashier, KDS & Admin Suite
-              </p>
+              <h1 className="text-xl font-bold tracking-tight">{brand.title}</h1>
+              <p className="text-xs text-purple-100/90">{brand.subtitle}</p>
             </div>
           </div>
         </div>

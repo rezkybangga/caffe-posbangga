@@ -22,6 +22,9 @@ export async function PATCH(req: NextRequest) {
     "cafe_name",
     "cafe_address",
     "cafe_phone",
+    "sidebar_title",
+    "sidebar_subtitle",
+    "cafe_logo",
     "dine_in_tax_rate",
     "dine_in_service_rate",
     "takeaway_tax_rate",
@@ -33,6 +36,13 @@ export async function PATCH(req: NextRequest) {
     "loyalty_earn_per_rp",
     "loyalty_point_value",
   ];
+
+  if (typeof body.cafe_logo === "string" && body.cafe_logo.length > 400000) {
+    return NextResponse.json(
+      { error: "Ukuran gambar logo terlalu besar (maks 300KB)" },
+      { status: 400 }
+    );
+  }
 
   const stmts = Object.entries(body)
     .filter(([k]) => allowedKeys.includes(k))

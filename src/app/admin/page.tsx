@@ -21,7 +21,14 @@ export default async function AdminPage({
   }
 
   const sp = await searchParams;
-  const validTabs: AdminTabId[] = ["overview", "menu", "tables", "taxes", "loyalty"];
+  const validTabs: AdminTabId[] = [
+    "overview",
+    "menu",
+    "tables",
+    "taxes",
+    "loyalty",
+    "settings",
+  ];
   const initialTab: AdminTabId = validTabs.includes(sp.tab as AdminTabId)
     ? (sp.tab as AdminTabId)
     : "overview";
