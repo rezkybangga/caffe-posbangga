@@ -65,6 +65,8 @@ async function createSchema(client: Client) {
         username TEXT UNIQUE NOT NULL,
         name TEXT NOT NULL,
         role TEXT NOT NULL DEFAULT 'cashier',
+        phone TEXT,
+        address TEXT,
         password_hash TEXT NOT NULL,
         created_at TEXT NOT NULL
       )`,
@@ -187,6 +189,16 @@ async function createSchema(client: Client) {
     ],
     "write"
   );
+
+  // Safe migration for existing databases lacking phone/address on users
+  const info = await client.execute("PRAGMA table_info(users)");
+  const cols = new Set(info.rows.map((r) => String(r.name)));
+  if (!cols.has("phone")) {
+    await client.execute("ALTER TABLE users ADD COLUMN phone TEXT");
+  }
+  if (!cols.has("address")) {
+    await client.execute("ALTER TABLE users ADD COLUMN address TEXT");
+  }
 }
 
 async function seedInitialData(client: Client) {
@@ -409,6 +421,16 @@ async function seedInitialData(client: Client) {
     ],
     "write"
   );
+
+  // Safe migration for existing databases lacking phone/address on users
+  const info = await client.execute("PRAGMA table_info(users)");
+  const cols = new Set(info.rows.map((r) => String(r.name)));
+  if (!cols.has("phone")) {
+    await client.execute("ALTER TABLE users ADD COLUMN phone TEXT");
+  }
+  if (!cols.has("address")) {
+    await client.execute("ALTER TABLE users ADD COLUMN address TEXT");
+  }
 }
 
 export async function ensureDb(): Promise<Client> {

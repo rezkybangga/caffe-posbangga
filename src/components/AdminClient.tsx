@@ -6,19 +6,23 @@ import {
   Coffee,
   Gift,
   Image as ImageIcon,
+  MapPin,
   Pencil,
+  Phone,
   Plus,
   Printer,
   QrCode,
   Tag,
   Trash2,
   Upload,
+  UserPlus,
   Users,
   X,
 } from "lucide-react";
 import SidebarNav, { type AdminTabId } from "./SidebarNav";
 import { ReceiptModal } from "./PosModals";
 import type {
+  AppUser,
   CafeSettings,
   CafeTable,
   Category,
@@ -29,6 +33,7 @@ import type {
   Product,
   Promo,
   SessionUser,
+  UserRole,
 } from "@/lib/types";
 import { formatDateTime, formatIDR } from "@/lib/format";
 
@@ -74,6 +79,7 @@ interface AdminClientProps {
     promos: Promo[];
     giftCards: GiftCard[];
   };
+  initialUsers: AppUser[];
   initialAnalytics: AnalyticsPayload;
 }
 
@@ -88,10 +94,12 @@ export default function AdminClient({
   user,
   initialTab = "overview",
   initialBootstrap,
+  initialUsers,
   initialAnalytics,
 }: AdminClientProps) {
   const [tab, setTab] = useState<AdminTabId>(initialTab);
   const [bootstrap, setBootstrap] = useState(initialBootstrap);
+  const [usersList, setUsersList] = useState<AppUser[]>(initialUsers);
   const [analytics, setAnalytics] = useState(initialAnalytics);
   const [settingsForm, setSettingsForm] = useState<CafeSettings>(
     initialBootstrap.settings
@@ -135,15 +143,30 @@ export default function AdminClient({
   const [newMember, setNewMember] = useState({ name: "", phone: "", points: "10" });
   const [newGiftCard, setNewGiftCard] = useState({ code: "", balance: "100000" });
 
+  // User Management Modal & Form
+  const [userModalOpen, setUserModalOpen] = useState(false);
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [savingUser, setSavingUser] = useState(false);
+  const [userError, setUserError] = useState("");
+  const [userForm, setUserForm] = useState({
+    username: "",
+    password: "",
+    name: "",
+    role: "cashier" as UserRole,
+    phone: "",
+    address: "",
+  });
+
   function notify(msg: string) {
     setStatusMsg(msg);
     setTimeout(() => setStatusMsg(""), 3500);
   }
 
   async function reloadAll() {
-    const [bRes, aRes] = await Promise.all([
+    const [bRes, aRes, uRes] = await Promise.all([
       fetch("/api/bootstrap", { cache: "no-store" }),
       fetch("/api/admin/analytics", { cache: "no-store" }),
+      fetch("/api/admin/users", { cache: "no-store" }),
     ]);
     if (bRes.ok) {
       const b = await bRes.json();
@@ -152,6 +175,10 @@ export default function AdminClient({
     }
     if (aRes.ok) {
       setAnalytics(await aRes.json());
+    }
+    if (uRes.ok) {
+      const u = await uRes.json();
+      setUsersList(u.users || []);
     }
   }
 
@@ -346,12 +373,79 @@ export default function AdminClient({
     }
   }
 
+  function openCreateUserModal() {
+    setEditingUserId(null);
+    setUserError("");
+    setUserForm({
+      username: "",
+      password: "",
+      name: "",
+      role: "cashier",
+      phone: "",
+      address: "",
+    });
+    setUserModalOpen(true);
+  }
+
+  function openEditUserModal(u: AppUser) {
+    setEditingUserId(u.id);
+    setUserError("");
+    setUserForm({
+      username: u.username,
+      password: "",
+      name: u.name,
+      role: u.role,
+      phone: u.phone || "",
+      address: u.address || "",
+    });
+    setUserModalOpen(true);
+  }
+
+  async function handleSaveUser(e: React.FormEvent) {
+    e.preventDefault();
+    setUserError("");
+    setSavingUser(true);
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: editingUserId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...(editingUserId ? { id: editingUserId } : {}),
+          ...userForm,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setUserError(json.error || "Gagal menyimpan user");
+        return;
+      }
+      setUserModalOpen(false);
+      setEditingUserId(null);
+      notify(editingUserId ? "Data user diperbarui!" : "User baru berhasil ditambahkan!");
+      await reloadAll();
+    } finally {
+      setSavingUser(false);
+    }
+  }
+
+  async function handleDeleteUser(u: AppUser) {
+    const res = await fetch(`/api/admin/users?id=${u.id}`, { method: "DELETE" });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      notify(json.error || "Gagal menghapus user");
+      return;
+    }
+    notify(`User "${u.username}" berhasil dihapus!`);
+    await reloadAll();
+  }
+
   const tabTitles: Record<AdminTabId, string> = {
     overview: "Laporan & Transaksi",
     menu: "Manajemen Menu & Paket Kombo",
     tables: "Denah Meja & QR Self-Ordering",
     taxes: "Pajak, Layanan, Happy Hour & Profil Kafe",
     loyalty: "Promo, Member Loyalitas & Gift Card",
+    users: "Manajemen User & Staf Kafe",
     settings: "Pengaturan Aplikasi & Branding Kafe",
   };
 
@@ -1137,7 +1231,124 @@ export default function AdminClient({
           </div>
         )}
 
-        {/* TAB 6: SETTINGS / BRANDING */}
+        {/* TAB 6: USER MANAGEMENT */}
+        {tab === "users" && (
+          <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm overflow-x-auto space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold text-base text-gray-900">
+                  Daftar User &amp; Staf Kafe ({usersList.length})
+                </h3>
+                <p className="text-xs text-gray-500">
+                  Kelola akun login kasir, barista, dapur, dan administrator lengkap dengan nomor telepon &amp; alamat.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={openCreateUserModal}
+                className="px-4 py-2.5 rounded-xl bg-[#714B67] hover:bg-[#5A3B52] text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-sm transition"
+              >
+                <UserPlus className="w-4 h-4" /> Tambah User
+              </button>
+            </div>
+
+            <table className="w-full text-xs text-left">
+              <thead className="border-b text-gray-500">
+                <tr>
+                  <th className="py-2.5">Nama Lengkap &amp; Username</th>
+                  <th className="py-2.5">Jabatan (Role)</th>
+                  <th className="py-2.5">No. Telepon Aktif</th>
+                  <th className="py-2.5">Alamat</th>
+                  <th className="py-2.5 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {usersList.map((u) => {
+                  const isSelf = u.id === user.id;
+                  return (
+                    <tr key={u.id} className="hover:bg-gray-50/70">
+                      <td className="py-3">
+                        <p className="font-bold text-gray-900">
+                          {u.name}
+                          {isSelf && (
+                            <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">
+                              Sedang Login
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-[11px] font-mono text-gray-500">
+                          @{u.username}
+                        </p>
+                      </td>
+                      <td className="py-3">
+                        <span
+                          className={`uppercase text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                            u.role === "admin"
+                              ? "bg-purple-100 text-purple-800"
+                              : u.role === "cashier"
+                              ? "bg-teal-100 text-teal-800"
+                              : u.role === "barista"
+                              ? "bg-blue-100 text-blue-800"
+                              : "bg-orange-100 text-orange-800"
+                          }`}
+                        >
+                          {u.role}
+                        </span>
+                      </td>
+                      <td className="py-3 text-gray-700">
+                        {u.phone ? (
+                          <span className="inline-flex items-center gap-1">
+                            <Phone className="w-3 h-3 text-gray-400" />
+                            {u.phone}
+                          </span>
+                        ) : (
+                          <span className="text-gray-400">-</span>
+                        )}
+                      </td>
+                      <td className="py-3 text-gray-700 max-w-xs">
+                        {u.address ? (
+                          <span className="inline-flex items-start gap-1">
+                            <MapPin className="w-3 h-3 text-gray-400 shrink-0 mt-0.5" />
+                            <span>{u.address}</span>
+                          </span>
+                        ) : (
+                          <span className="text-gray-400">-</span>
+                        )}
+                      </td>
+                      <td className="py-3 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openEditUserModal(u)}
+                            title="Edit User"
+                            className="p-1.5 text-gray-600 hover:bg-gray-100 rounded-lg"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isSelf}
+                            onClick={() => handleDeleteUser(u)}
+                            title={
+                              isSelf
+                                ? "Akun aktif tidak dapat dihapus"
+                                : "Hapus User"
+                            }
+                            className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg disabled:opacity-30 disabled:cursor-not-allowed"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* TAB 7: SETTINGS / BRANDING */}
         {tab === "settings" && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <form
@@ -1526,6 +1737,170 @@ export default function AdminClient({
                     : editingProductId
                     ? "Simpan Perubahan"
                     : "Simpan Menu"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* Pop-up Modal Tambah / Edit User */}
+      {userModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+            <div className="bg-[#714B67] text-white px-6 py-4 flex items-center justify-between">
+              <h3 className="font-bold text-base">
+                {editingUserId ? "Edit Data User" : "Tambah User Baru"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setUserModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-white/15"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleSaveUser}
+              className="p-6 space-y-4 max-h-[80vh] overflow-y-auto"
+            >
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Nama Lengkap
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="cth: Ahmad Pratama"
+                  value={userForm.name}
+                  onChange={(e) =>
+                    setUserForm({ ...userForm, name: e.target.value })
+                  }
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#714B67]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Username (untuk Login)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    disabled={Boolean(editingUserId)}
+                    placeholder="cth: kasir2"
+                    value={userForm.username}
+                    onChange={(e) =>
+                      setUserForm({ ...userForm, username: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm disabled:bg-gray-100"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    {editingUserId
+                      ? "Password Baru (Opsional)"
+                      : "Password"}
+                  </label>
+                  <input
+                    type="password"
+                    required={!editingUserId}
+                    placeholder={
+                      editingUserId
+                        ? "Kosongkan jika tidak diubah"
+                        : "Minimal 4 karakter"
+                    }
+                    value={userForm.password}
+                    onChange={(e) =>
+                      setUserForm({ ...userForm, password: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Jabatan / Role
+                  </label>
+                  <select
+                    value={userForm.role}
+                    onChange={(e) =>
+                      setUserForm({
+                        ...userForm,
+                        role: e.target.value as UserRole,
+                      })
+                    }
+                    className="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm bg-white"
+                  >
+                    <option value="cashier">Kasir</option>
+                    <option value="barista">Barista</option>
+                    <option value="kitchen">Dapur (Kitchen)</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Nomor Telepon Aktif
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    placeholder="cth: 081234567890"
+                    value={userForm.phone}
+                    onChange={(e) =>
+                      setUserForm({ ...userForm, phone: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Alamat Lengkap
+                </label>
+                <textarea
+                  required
+                  rows={2}
+                  placeholder="cth: Jl. Melati No. 12, Jakarta Selatan"
+                  value={userForm.address}
+                  onChange={(e) =>
+                    setUserForm({ ...userForm, address: e.target.value })
+                  }
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm"
+                />
+              </div>
+
+              {userError && (
+                <div className="bg-red-50 border border-red-200 text-red-700 px-3 py-2 rounded-xl text-xs font-medium">
+                  {userError}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t">
+                <button
+                  type="button"
+                  onClick={() => setUserModalOpen(false)}
+                  className="px-4 py-2.5 rounded-xl border border-gray-300 text-xs sm:text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingUser}
+                  className="px-5 py-2.5 rounded-xl bg-[#714B67] hover:bg-[#5A3B52] disabled:opacity-60 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-sm"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  {savingUser
+                    ? "Menyimpan..."
+                    : editingUserId
+                    ? "Simpan Perubahan"
+                    : "Simpan User"}
                 </button>
               </div>
             </form>

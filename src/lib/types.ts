@@ -7,6 +7,16 @@ export interface SessionUser {
   role: UserRole;
 }
 
+export interface AppUser {
+  id: string;
+  username: string;
+  name: string;
+  role: UserRole;
+  phone: string | null;
+  address: string | null;
+  created_at: string;
+}
+
 export interface CafeSettings {
   cafe_name: string;
   cafe_address: string;

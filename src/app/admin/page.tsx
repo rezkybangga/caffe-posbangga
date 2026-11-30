@@ -4,6 +4,7 @@ import { getBootstrapData, getOrdersWithRelations } from "@/lib/queries";
 import { ensureDb, getDatabaseMode } from "@/lib/db";
 import AdminClient from "@/components/AdminClient";
 import type { AdminTabId } from "@/components/SidebarNav";
+import type { AppUser, UserRole } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,7 @@ export default async function AdminPage({
     "tables",
     "taxes",
     "loyalty",
+    "users",
     "settings",
   ];
   const initialTab: AdminTabId = validTabs.includes(sp.tab as AdminTabId)
@@ -34,7 +36,7 @@ export default async function AdminPage({
     : "overview";
 
   const db = await ensureDb();
-  const [bootstrap, paidOrders, openOrders, topProductsRes, paymentByMethodRes] =
+  const [bootstrap, paidOrders, openOrders, topProductsRes, paymentByMethodRes, usersRes] =
     await Promise.all([
       getBootstrapData(),
       getOrdersWithRelations("o.status = 'paid'"),
@@ -53,7 +55,20 @@ export default async function AdminPage({
         FROM payments
         GROUP BY method
       `),
+      db.execute(
+        "SELECT id, username, name, role, phone, address, created_at FROM users ORDER BY created_at DESC"
+      ),
     ]);
+
+  const initialUsers: AppUser[] = usersRes.rows.map((r) => ({
+    id: String(r.id),
+    username: String(r.username),
+    name: String(r.name),
+    role: String(r.role) as UserRole,
+    phone: r.phone ? String(r.phone) : null,
+    address: r.address ? String(r.address) : null,
+    created_at: String(r.created_at),
+  }));
 
   const totalRevenue = paidOrders.reduce((acc, o) => acc + o.total, 0);
   const totalTips = paidOrders.reduce((acc, o) => acc + o.tip_amount, 0);
@@ -66,6 +81,7 @@ export default async function AdminPage({
       user={user}
       initialTab={initialTab}
       initialBootstrap={bootstrap}
+      initialUsers={initialUsers}
       initialAnalytics={{
         kpis: {
           totalRevenue,

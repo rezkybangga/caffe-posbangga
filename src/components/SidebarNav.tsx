@@ -18,6 +18,7 @@ import {
   RefreshCw,
   Settings,
   ShieldCheck,
+  UserCog,
   Wifi,
   WifiOff,
   X,
@@ -30,6 +31,7 @@ export type AdminTabId =
   | "tables"
   | "taxes"
   | "loyalty"
+  | "users"
   | "settings";
 
 export interface SidebarBranding {
@@ -60,6 +62,7 @@ const ADMIN_SUBMENUS: Array<{
   { id: "tables", label: "Denah Meja & QR", icon: LayoutGrid },
   { id: "taxes", label: "Pajak & Happy Hour", icon: Percent },
   { id: "loyalty", label: "Promo, Member & Gift", icon: Gift },
+  { id: "users", label: "Manajemen User", icon: UserCog },
   { id: "settings", label: "Pengaturan", icon: Settings },
 ];
 
