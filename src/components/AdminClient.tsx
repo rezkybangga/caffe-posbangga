@@ -75,6 +75,13 @@ interface AdminClientProps {
   initialAnalytics: AnalyticsPayload;
 }
 
+const CAFE_EMOJI_STOCK = [
+  "☕", "🧋", "🍵", "🫖", "🥃", "🍹", "🥤", "🍫", "🥛", "🧊",
+  "🥐", "🥖", "🥯", "🧁", "🍰", "🍩", "🍪", "🧇", "🥞", "🍨",
+  "🍟", "🍔", "🥪", "🍕", "🍝", "🍛", "🍜", "🥗", "🍱", "🎁",
+  "✨", "🍽️",
+];
+
 export default function AdminClient({
   user,
   initialTab = "overview",
@@ -1113,7 +1120,7 @@ export default function AdminClient({
               </button>
             </div>
 
-            <form onSubmit={handleSaveProduct} className="p-6 space-y-4">
+            <form onSubmit={handleSaveProduct} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
                   Nama Menu
@@ -1186,17 +1193,49 @@ export default function AdminClient({
 
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Ikon / Emoji
+                    Ikon Terpilih
                   </label>
-                  <input
-                    type="text"
-                    placeholder="cth: ☕"
-                    value={newProd.image_emoji}
-                    onChange={(e) =>
-                      setNewProd({ ...newProd, image_emoji: e.target.value })
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm"
-                  />
+                  <div className="flex items-center gap-2">
+                    <div className="w-11 h-11 rounded-xl border-2 border-[#714B67] bg-purple-50 flex items-center justify-center text-2xl shrink-0">
+                      {newProd.image_emoji || "☕"}
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Atau ketik emoji"
+                      value={newProd.image_emoji}
+                      onChange={(e) =>
+                        setNewProd({ ...newProd, image_emoji: e.target.value })
+                      }
+                      className="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                  Pilih Stok Ikon Menu (Klik untuk memilih)
+                </label>
+                <div className="grid grid-cols-8 gap-1.5 bg-gray-50 p-2.5 rounded-xl border border-gray-200">
+                  {CAFE_EMOJI_STOCK.map((emoji) => {
+                    const selected = newProd.image_emoji === emoji;
+                    return (
+                      <button
+                        key={emoji}
+                        type="button"
+                        onClick={() =>
+                          setNewProd({ ...newProd, image_emoji: emoji })
+                        }
+                        className={`h-9 rounded-lg text-lg flex items-center justify-center transition ${
+                          selected
+                            ? "bg-purple-100 ring-2 ring-[#714B67] scale-105"
+                            : "bg-white hover:bg-gray-100 border border-gray-200"
+                        }`}
+                      >
+                        {emoji}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
