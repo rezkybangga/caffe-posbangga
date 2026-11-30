@@ -36,7 +36,7 @@ import type {
   SessionUser,
   UserRole,
 } from "@/lib/types";
-import { formatDateTime, formatIDR } from "@/lib/format";
+import { formatDateTime, formatIDR, isImageSrc } from "@/lib/format";
 
 interface AnalyticsPayload {
   kpis: {
@@ -84,13 +84,6 @@ interface AdminClientProps {
   initialAnalytics: AnalyticsPayload;
 }
 
-const CAFE_EMOJI_STOCK = [
-  "☕", "🧋", "🍵", "🫖", "🥃", "🍹", "🥤", "🍫", "🥛", "🧊",
-  "🥐", "🥖", "🥯", "🧁", "🍰", "🍩", "🍪", "🧇", "🥞", "🍨",
-  "🍟", "🍔", "🥪", "🍕", "🍝", "🍛", "🍜", "🥗", "🍱", "🎁",
-  "✨", "🍽️",
-];
-
 export default function AdminClient({
   user,
   initialTab = "overview",
@@ -114,13 +107,14 @@ export default function AdminClient({
   const [savingProduct, setSavingProduct] = useState(false);
   const [newProd, setNewProd] = useState({
     name: "",
+    description: "",
     category_id: initialBootstrap.categories[0]?.id || "cat-coffee",
     price: "28000",
     station: "bar" as "bar" | "kitchen",
     is_combo: false,
     combo_items: "",
     modifiers: "Less Sugar, Extra Shot",
-    image_emoji: "☕",
+    image_emoji: "",
   });
 
   // New Table form
@@ -229,17 +223,44 @@ export default function AdminClient({
     }
   }
 
+  function handleProductImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new window.Image();
+      img.onload = () => {
+        const maxDim = 360;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+          setNewProd((prev) => ({ ...prev, image_emoji: dataUrl }));
+        }
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  }
+
   function openCreateProductModal() {
     setEditingProductId(null);
     setNewProd({
       name: "",
+      description: "",
       category_id: bootstrap.categories[0]?.id || "cat-coffee",
       price: "28000",
       station: "bar",
       is_combo: false,
       combo_items: "",
       modifiers: "Less Sugar, Extra Shot",
-      image_emoji: "☕",
+      image_emoji: "",
     });
     setProductModalOpen(true);
   }
@@ -248,13 +269,14 @@ export default function AdminClient({
     setEditingProductId(prod.id);
     setNewProd({
       name: prod.name,
+      description: prod.description || "",
       category_id: prod.category_id,
       price: String(prod.price),
       station: prod.station,
       is_combo: prod.is_combo,
       combo_items: prod.combo_items || "",
       modifiers: (prod.modifiers || []).join(", "),
-      image_emoji: prod.image_emoji || "☕",
+      image_emoji: prod.image_emoji || "",
     });
     setProductModalOpen(true);
   }
@@ -759,17 +781,32 @@ export default function AdminClient({
                 {bootstrap.products.map((p) => (
                   <tr key={p.id} className="hover:bg-gray-50/70">
                     <td className="py-3">
-                      <span className="font-bold text-gray-900">
-                        {p.image_emoji} {p.name}
-                      </span>
-                      {p.is_combo && (
-                        <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-bold">
-                          Kombo
-                        </span>
-                      )}
-                      {p.combo_items && (
-                        <p className="text-[11px] text-gray-500 mt-0.5">{p.combo_items}</p>
-                      )}
+                      <div className="flex items-center gap-3">
+                        {isImageSrc(p.image_emoji) ? (
+                          <img
+                            src={p.image_emoji}
+                            alt={p.name}
+                            className="w-10 h-10 rounded-xl object-cover border border-gray-200 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-xl bg-gray-100 border border-gray-200 flex items-center justify-center text-lg shrink-0">
+                            {p.image_emoji || "☕"}
+                          </div>
+                        )}
+                        <div>
+                          <span className="font-bold text-gray-900">{p.name}</span>
+                          {p.is_combo && (
+                            <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-bold">
+                              Kombo
+                            </span>
+                          )}
+                          {p.combo_items && (
+                            <p className="text-[11px] text-gray-500 mt-0.5">
+                              {p.combo_items}
+                            </p>
+                          )}
+                        </div>
+                      </div>
                     </td>
                     <td className="py-3 uppercase text-[10px] font-bold">
                       <span
@@ -1888,72 +1925,86 @@ export default function AdminClient({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Stasiun Pembuatan
-                  </label>
-                  <select
-                    value={newProd.station}
-                    onChange={(e) =>
-                      setNewProd({
-                        ...newProd,
-                        station: e.target.value as "bar" | "kitchen",
-                      })
-                    }
-                    className="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm bg-white"
-                  >
-                    <option value="bar">Stasiun Bar (Barista)</option>
-                    <option value="kitchen">Stasiun Dapur (Kitchen)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Ikon Terpilih
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <div className="w-11 h-11 rounded-xl border-2 border-[#714B67] bg-purple-50 flex items-center justify-center text-2xl shrink-0">
-                      {newProd.image_emoji || "☕"}
-                    </div>
-                    <input
-                      type="text"
-                      placeholder="Atau ketik emoji"
-                      value={newProd.image_emoji}
-                      onChange={(e) =>
-                        setNewProd({ ...newProd, image_emoji: e.target.value })
-                      }
-                      className="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm"
-                    />
-                  </div>
-                </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Stasiun Pembuatan
+                </label>
+                <select
+                  value={newProd.station}
+                  onChange={(e) =>
+                    setNewProd({
+                      ...newProd,
+                      station: e.target.value as "bar" | "kitchen",
+                    })
+                  }
+                  className="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm bg-white"
+                >
+                  <option value="bar">Stasiun Bar (Barista)</option>
+                  <option value="kitchen">Stasiun Dapur (Kitchen)</option>
+                </select>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
-                  Pilih Stok Ikon Menu (Klik untuk memilih)
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Deskripsi Singkat Menu (Opsional — tampil di QR Menu Meja)
                 </label>
-                <div className="grid grid-cols-8 gap-1.5 bg-gray-50 p-2.5 rounded-xl border border-gray-200">
-                  {CAFE_EMOJI_STOCK.map((emoji) => {
-                    const selected = newProd.image_emoji === emoji;
-                    return (
+                <input
+                  type="text"
+                  placeholder="cth: Espresso double shot dengan susu segar & gula aren"
+                  value={newProd.description}
+                  onChange={(e) =>
+                    setNewProd({ ...newProd, description: e.target.value })
+                  }
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm"
+                />
+              </div>
+
+              {/* Upload Gambar Menu */}
+              <div className="bg-gray-50 p-3.5 rounded-xl border border-gray-200 space-y-2.5">
+                <label className="block text-xs font-bold text-gray-800">
+                  Foto / Gambar Menu (Tampil di Kasir &amp; QR Menu Meja)
+                </label>
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="w-16 h-16 rounded-2xl border border-gray-300 bg-white flex items-center justify-center overflow-hidden shrink-0">
+                    {isImageSrc(newProd.image_emoji) ? (
+                      <img
+                        src={newProd.image_emoji}
+                        alt="Preview Menu"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <ImageIcon className="w-7 h-7 text-gray-300" />
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="cursor-pointer px-4 py-2 rounded-xl bg-white border border-gray-300 hover:bg-gray-100 text-xs font-bold text-gray-800 inline-flex items-center gap-2 shadow-sm">
+                      <Upload className="w-4 h-4 text-[#714B67]" />
+                      Upload Gambar Menu
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleProductImageUpload}
+                        className="hidden"
+                      />
+                    </label>
+
+                    {isImageSrc(newProd.image_emoji) && (
                       <button
-                        key={emoji}
                         type="button"
                         onClick={() =>
-                          setNewProd({ ...newProd, image_emoji: emoji })
+                          setNewProd({ ...newProd, image_emoji: "" })
                         }
-                        className={`h-9 rounded-lg text-lg flex items-center justify-center transition ${
-                          selected
-                            ? "bg-purple-100 ring-2 ring-[#714B67] scale-105"
-                            : "bg-white hover:bg-gray-100 border border-gray-200"
-                        }`}
+                        className="px-3 py-2 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-100"
                       >
-                        {emoji}
+                        Hapus Gambar
                       </button>
-                    );
-                  })}
+                    )}
+                  </div>
                 </div>
+                <p className="text-[11px] text-gray-500">
+                  Format JPG / PNG / WebP otomatis dikompres agar ringan &amp; tampil tajam di menu QR pelanggan.
+                </p>
               </div>
 
               <div>

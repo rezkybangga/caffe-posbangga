@@ -35,3 +35,13 @@ export function isHappyHourActive(start: string, end: string): boolean {
   const endMins = eh * 60 + em;
   return curMins >= startMins && curMins <= endMins;
 }
+
+export function isImageSrc(val?: string | null): boolean {
+  if (!val) return false;
+  return (
+    val.startsWith("data:image/") ||
+    val.startsWith("http://") ||
+    val.startsWith("https://") ||
+    val.startsWith("/")
+  );
+}

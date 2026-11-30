@@ -40,7 +40,7 @@ import type {
   Promo,
   SessionUser,
 } from "@/lib/types";
-import { formatIDR, isHappyHourActive } from "@/lib/format";
+import { formatIDR, isHappyHourActive, isImageSrc } from "@/lib/format";
 
 const CACHE_KEY = "cafe_pos_bootstrap_cache_v1";
 const OFFLINE_QUEUE_KEY = "cafe_pos_offline_queue_v1";
@@ -1066,14 +1066,25 @@ export default function PosClient({
                   className="p-2.5 rounded-xl border border-gray-200 bg-white shadow-sm space-y-1.5"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-gray-900 truncate">
-                        {item.product.image_emoji} {item.product.name}
-                      </p>
-                      <p className="text-[11px] text-gray-500">
-                        {formatIDR(item.product.price)} •{" "}
-                        {item.product.station === "bar" ? "Barista" : "Dapur"}
-                      </p>
+                    <div className="min-w-0 flex items-center gap-2">
+                      {isImageSrc(item.product.image_emoji) ? (
+                        <img
+                          src={item.product.image_emoji}
+                          alt={item.product.name}
+                          className="w-8 h-8 rounded-lg object-cover shrink-0 border border-gray-200"
+                        />
+                      ) : (
+                        <span className="text-lg shrink-0">{item.product.image_emoji}</span>
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-gray-900 truncate">
+                          {item.product.name}
+                        </p>
+                        <p className="text-[11px] text-gray-500">
+                          {formatIDR(item.product.price)} •{" "}
+                          {item.product.station === "bar" ? "Barista" : "Dapur"}
+                        </p>
+                      </div>
                     </div>
                     <span className="text-xs font-bold text-[#714B67]">
                       {formatIDR(item.qty * item.product.price)}
@@ -1271,8 +1282,16 @@ export default function PosClient({
                   }`}
                 >
                   <div className="space-y-1.5">
-                    <div className="flex items-start justify-between">
-                      <span className="text-3xl">{product.image_emoji}</span>
+                    <div className="flex items-start justify-between gap-2">
+                      {isImageSrc(product.image_emoji) ? (
+                        <img
+                          src={product.image_emoji}
+                          alt={product.name}
+                          className="w-12 h-12 rounded-xl object-cover border border-gray-200 shrink-0"
+                        />
+                      ) : (
+                        <span className="text-3xl">{product.image_emoji}</span>
+                      )}
                       <div className="flex flex-col items-end gap-1">
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 ${

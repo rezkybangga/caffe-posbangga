@@ -9,6 +9,12 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json();
+  if (typeof body.image_emoji === "string" && body.image_emoji.length > 500000) {
+    return NextResponse.json(
+      { error: "Ukuran gambar menu terlalu besar (maks 400KB)" },
+      { status: 400 }
+    );
+  }
   const db = await ensureDb();
   const id = uid("prd");
 
@@ -40,6 +46,12 @@ export async function PATCH(req: NextRequest) {
   }
 
   const body = await req.json();
+  if (typeof body.image_emoji === "string" && body.image_emoji.length > 500000) {
+    return NextResponse.json(
+      { error: "Ukuran gambar menu terlalu besar (maks 400KB)" },
+      { status: 400 }
+    );
+  }
   const db = await ensureDb();
 
   await db.execute({
