@@ -3,10 +3,15 @@ import { getSessionUser } from "@/lib/auth";
 import { getBootstrapData, getOrdersWithRelations } from "@/lib/queries";
 import { ensureDb, getDatabaseMode } from "@/lib/db";
 import AdminClient from "@/components/AdminClient";
+import type { AdminTabId } from "@/components/SidebarNav";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminPage() {
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
   const user = await getSessionUser();
   if (!user) {
     redirect("/login");
@@ -14,6 +19,12 @@ export default async function AdminPage() {
   if (user.role !== "admin") {
     redirect("/pos");
   }
+
+  const sp = await searchParams;
+  const validTabs: AdminTabId[] = ["overview", "menu", "tables", "taxes", "loyalty"];
+  const initialTab: AdminTabId = validTabs.includes(sp.tab as AdminTabId)
+    ? (sp.tab as AdminTabId)
+    : "overview";
 
   const db = await ensureDb();
   const [bootstrap, paidOrders, openOrders, topProductsRes, paymentByMethodRes] =
@@ -46,6 +57,7 @@ export default async function AdminPage() {
   return (
     <AdminClient
       user={user}
+      initialTab={initialTab}
       initialBootstrap={bootstrap}
       initialAnalytics={{
         kpis: {

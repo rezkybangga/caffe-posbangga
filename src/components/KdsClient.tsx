@@ -11,7 +11,7 @@ import {
   CheckCircle2,
   QrCode,
 } from "lucide-react";
-import TopNav from "./TopNav";
+import SidebarNav from "./SidebarNav";
 import type { SessionUser } from "@/lib/types";
 import { formatTime } from "@/lib/format";
 
@@ -74,10 +74,10 @@ export default function KdsClient({ user }: { user: SessionUser }) {
   const readyCount = tickets.filter((t) => t.kds_status === "ready").length;
 
   return (
-    <div className="min-h-screen bg-[#181920] text-white flex flex-col">
-      <TopNav user={user} />
+    <div className="min-h-screen bg-[#181920] text-white flex flex-col lg:flex-row">
+      <SidebarNav user={user} />
 
-      <main className="flex-1 max-w-[1600px] w-full mx-auto p-4 sm:p-6 space-y-5">
+      <main className="flex-1 min-w-0 max-w-[1600px] w-full mx-auto p-4 sm:p-6 space-y-5">
         {/* KDS Toolbar */}
         <div className="no-print flex flex-wrap items-center justify-between gap-3 bg-[#232530] p-4 rounded-2xl border border-white/10">
           <div className="flex flex-wrap items-center gap-2">

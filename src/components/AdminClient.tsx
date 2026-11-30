@@ -3,11 +3,8 @@
 import { useState } from "react";
 import {
   AlertTriangle,
-  BarChart3,
   Coffee,
   Gift,
-  LayoutGrid,
-  Percent,
   Plus,
   Printer,
   QrCode,
@@ -15,7 +12,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import TopNav from "./TopNav";
+import SidebarNav, { type AdminTabId } from "./SidebarNav";
 import { ReceiptModal } from "./PosModals";
 import type {
   CafeSettings,
@@ -62,6 +59,7 @@ interface AnalyticsPayload {
 
 interface AdminClientProps {
   user: SessionUser;
+  initialTab?: AdminTabId;
   initialBootstrap: {
     settings: CafeSettings;
     floors: Floor[];
@@ -77,12 +75,11 @@ interface AdminClientProps {
 
 export default function AdminClient({
   user,
+  initialTab = "overview",
   initialBootstrap,
   initialAnalytics,
 }: AdminClientProps) {
-  const [tab, setTab] = useState<
-    "overview" | "menu" | "tables" | "taxes" | "loyalty"
-  >("overview");
+  const [tab, setTab] = useState<AdminTabId>(initialTab);
   const [bootstrap, setBootstrap] = useState(initialBootstrap);
   const [analytics, setAnalytics] = useState(initialAnalytics);
   const [settingsForm, setSettingsForm] = useState<CafeSettings>(
@@ -260,11 +257,34 @@ export default function AdminClient({
     }
   }
 
-  return (
-    <div className="min-h-screen bg-[#F4F5F7] flex flex-col">
-      <TopNav user={user} />
+  const tabTitles: Record<AdminTabId, string> = {
+    overview: "Laporan & Transaksi",
+    menu: "Manajemen Menu & Paket Kombo",
+    tables: "Denah Meja & QR Self-Ordering",
+    taxes: "Pajak, Layanan, Happy Hour & Profil Kafe",
+    loyalty: "Promo, Member Loyalitas & Gift Card",
+  };
 
-      <main className="flex-1 max-w-[1600px] w-full mx-auto p-4 sm:p-6 space-y-5">
+  return (
+    <div className="min-h-screen bg-[#F4F5F7] flex flex-col lg:flex-row">
+      <SidebarNav
+        user={user}
+        activeAdminTab={tab}
+        onSelectAdminTab={setTab}
+      />
+
+      <main className="flex-1 min-w-0 max-w-[1600px] w-full mx-auto p-4 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 className="text-lg sm:text-xl font-extrabold text-gray-900">
+              {tabTitles[tab]}
+            </h1>
+            <p className="text-xs text-gray-500">
+              Dashboard Admin • {bootstrap.settings.cafe_name}
+            </p>
+          </div>
+        </div>
+
         {analytics.dbMode.isEphemeralVercel && (
           <div className="bg-amber-50 border border-amber-300 text-amber-950 p-4 rounded-2xl flex items-start gap-3 text-xs">
             <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
@@ -285,35 +305,6 @@ export default function AdminClient({
             {statusMsg}
           </div>
         )}
-
-        {/* Admin Tabs */}
-        <div className="bg-white p-2 rounded-2xl border border-gray-200 shadow-sm flex flex-wrap gap-1.5">
-          {[
-            { id: "overview", label: "Laporan & Transaksi", icon: BarChart3 },
-            { id: "menu", label: "Menu & Kombo", icon: Coffee },
-            { id: "tables", label: "Denah Meja & QR", icon: LayoutGrid },
-            { id: "taxes", label: "Pajak, Layanan & Happy Hour", icon: Percent },
-            { id: "loyalty", label: "Promo, Member & Gift Card", icon: Gift },
-          ].map((t) => {
-            const Icon = t.icon;
-            const active = tab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id as typeof tab)}
-                className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition ${
-                  active
-                    ? "bg-[#714B67] text-white shadow-sm"
-                    : "text-gray-600 hover:bg-gray-100"
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
 
         {/* TAB 1: OVERVIEW & REPORTS */}
         {tab === "overview" && (

@@ -25,7 +25,7 @@ import {
   Utensils,
   X,
 } from "lucide-react";
-import TopNav from "./TopNav";
+import SidebarNav from "./SidebarNav";
 import { PaymentModal, ReceiptModal, SplitBillModal } from "./PosModals";
 import type {
   CafeSettings,
@@ -674,8 +674,8 @@ export default function PosClient({
   const selectedMember = data.members.find((m) => m.id === selectedMemberId) || null;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F5F7]">
-      <TopNav
+    <div className="min-h-screen flex flex-col lg:flex-row bg-[#F4F5F7]">
+      <SidebarNav
         user={user}
         isOffline={isOffline}
         onToggleOfflineSim={() => setSimulatedOffline((v) => !v)}
@@ -692,7 +692,7 @@ export default function PosClient({
       )}
 
       {view === "floor" ? (
-        <main className="flex-1 max-w-[1600px] w-full mx-auto p-4 sm:p-6 space-y-5">
+        <main className="flex-1 min-w-0 max-w-[1600px] w-full mx-auto p-4 sm:p-6 space-y-5">
           {/* Floor Plan Header */}
           <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-gray-200 shadow-sm">
             <div className="flex flex-wrap items-center gap-2">
@@ -866,9 +866,9 @@ export default function PosClient({
         </main>
       ) : (
         /* POS REGISTER SCREEN */
-        <main className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <main className="flex-1 min-w-0 max-w-[1600px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* LEFT: Order Cart & Controls */}
-          <section className="lg:col-span-5 xl:col-span-4 bg-white rounded-2xl border border-gray-200 shadow-sm flex flex-col max-h-[calc(100vh-5rem)]">
+          <section className="lg:col-span-5 xl:col-span-4 bg-white rounded-2xl border border-gray-200 shadow-sm flex flex-col max-h-[calc(100vh-2rem)]">
             <div className="p-4 border-b border-gray-200 flex items-center justify-between gap-2">
               <button
                 type="button"
