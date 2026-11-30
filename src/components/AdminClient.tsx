@@ -5,12 +5,14 @@ import {
   AlertTriangle,
   Coffee,
   Gift,
+  Pencil,
   Plus,
   Printer,
   QrCode,
   Tag,
   Trash2,
   Users,
+  X,
 } from "lucide-react";
 import SidebarNav, { type AdminTabId } from "./SidebarNav";
 import { ReceiptModal } from "./PosModals";
@@ -88,7 +90,10 @@ export default function AdminClient({
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
   const [statusMsg, setStatusMsg] = useState("");
 
-  // New Product form
+  // Product Modal & form (Tambah / Edit)
+  const [productModalOpen, setProductModalOpen] = useState(false);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [savingProduct, setSavingProduct] = useState(false);
   const [newProd, setNewProd] = useState({
     name: "",
     category_id: initialBootstrap.categories[0]?.id || "cat-coffee",
@@ -154,24 +159,66 @@ export default function AdminClient({
     }
   }
 
-  async function handleCreateProduct(e: React.FormEvent) {
+  function openCreateProductModal() {
+    setEditingProductId(null);
+    setNewProd({
+      name: "",
+      category_id: bootstrap.categories[0]?.id || "cat-coffee",
+      price: "28000",
+      station: "bar",
+      is_combo: false,
+      combo_items: "",
+      modifiers: "Less Sugar, Extra Shot",
+      image_emoji: "☕",
+    });
+    setProductModalOpen(true);
+  }
+
+  function openEditProductModal(prod: Product) {
+    setEditingProductId(prod.id);
+    setNewProd({
+      name: prod.name,
+      category_id: prod.category_id,
+      price: String(prod.price),
+      station: prod.station,
+      is_combo: prod.is_combo,
+      combo_items: prod.combo_items || "",
+      modifiers: (prod.modifiers || []).join(", "),
+      image_emoji: prod.image_emoji || "☕",
+    });
+    setProductModalOpen(true);
+  }
+
+  async function handleSaveProduct(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/admin/products", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    setSavingProduct(true);
+    try {
+      const payload = {
+        ...(editingProductId ? { id: editingProductId } : {}),
         ...newProd,
         price: Number(newProd.price),
         modifiers: newProd.modifiers
           .split(",")
           .map((s) => s.trim())
           .filter(Boolean),
-      }),
-    });
-    if (res.ok) {
-      setNewProd((p) => ({ ...p, name: "", combo_items: "" }));
-      notify("Menu baru berhasil ditambahkan!");
-      await reloadAll();
+      };
+      const res = await fetch("/api/admin/products", {
+        method: editingProductId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        setProductModalOpen(false);
+        setEditingProductId(null);
+        notify(
+          editingProductId
+            ? "Menu berhasil diperbarui!"
+            : "Menu baru berhasil ditambahkan!"
+        );
+        await reloadAll();
+      }
+    } finally {
+      setSavingProduct(false);
     }
   }
 
@@ -457,148 +504,100 @@ export default function AdminClient({
 
         {/* TAB 2: MENU & COMBO */}
         {tab === "menu" && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <form
-              onSubmit={handleCreateProduct}
-              className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-3 h-fit"
-            >
-              <h3 className="font-bold text-sm text-gray-900">Tambah Menu / Paket Kombo</h3>
-              <input
-                type="text"
-                required
-                placeholder="Nama menu (cth: Hazelnut Latte)"
-                value={newProd.name}
-                onChange={(e) => setNewProd({ ...newProd, name: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border text-xs"
-              />
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={newProd.category_id}
-                  onChange={(e) => setNewProd({ ...newProd, category_id: e.target.value })}
-                  className="px-3 py-2 rounded-xl border text-xs"
-                >
-                  {bootstrap.categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="number"
-                  required
-                  placeholder="Harga (Rp)"
-                  value={newProd.price}
-                  onChange={(e) => setNewProd({ ...newProd, price: e.target.value })}
-                  className="px-3 py-2 rounded-xl border text-xs"
-                />
+          <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm overflow-x-auto space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold text-base text-gray-900">
+                  Daftar Produk & Kombo ({bootstrap.products.length})
+                </h3>
+                <p className="text-xs text-gray-500">
+                  Kelola menu minuman (Bar), makanan (Dapur), dan paket kombo
+                </p>
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={newProd.station}
-                  onChange={(e) =>
-                    setNewProd({ ...newProd, station: e.target.value as "bar" | "kitchen" })
-                  }
-                  className="px-3 py-2 rounded-xl border text-xs"
-                >
-                  <option value="bar">Stasiun Bar (Barista)</option>
-                  <option value="kitchen">Stasiun Dapur (Kitchen)</option>
-                </select>
-                <input
-                  type="text"
-                  placeholder="Emoji (cth: ☕)"
-                  value={newProd.image_emoji}
-                  onChange={(e) => setNewProd({ ...newProd, image_emoji: e.target.value })}
-                  className="px-3 py-2 rounded-xl border text-xs"
-                />
-              </div>
-              <input
-                type="text"
-                placeholder="Modifier cepat (pisahkan koma)"
-                value={newProd.modifiers}
-                onChange={(e) => setNewProd({ ...newProd, modifiers: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border text-xs"
-              />
-              <label className="flex items-center gap-2 text-xs font-semibold">
-                <input
-                  type="checkbox"
-                  checked={newProd.is_combo}
-                  onChange={(e) => setNewProd({ ...newProd, is_combo: e.target.checked })}
-                />
-                Tandai sebagai Paket Kombo
-              </label>
-              {newProd.is_combo && (
-                <input
-                  type="text"
-                  placeholder="Isi kombo (cth: 1x Latte + 1x Croissant)"
-                  value={newProd.combo_items}
-                  onChange={(e) => setNewProd({ ...newProd, combo_items: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border text-xs"
-                />
-              )}
               <button
-                type="submit"
-                className="w-full py-2.5 rounded-xl bg-[#714B67] text-white text-xs font-bold flex items-center justify-center gap-1.5"
+                type="button"
+                onClick={openCreateProductModal}
+                className="px-4 py-2.5 rounded-xl bg-[#714B67] hover:bg-[#5A3B52] text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-sm transition"
               >
-                <Plus className="w-4 h-4" /> Simpan Menu
+                <Plus className="w-4 h-4" /> Tambah Menu
               </button>
-            </form>
+            </div>
 
-            <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-200 p-5 shadow-sm overflow-x-auto">
-              <h3 className="font-bold text-sm text-gray-900 mb-3">
-                Daftar Produk & Kombo ({bootstrap.products.length})
-              </h3>
-              <table className="w-full text-xs text-left">
-                <thead className="border-b text-gray-500">
-                  <tr>
-                    <th className="py-2">Menu</th>
-                    <th className="py-2">Stasiun</th>
-                    <th className="py-2">Harga</th>
-                    <th className="py-2">Status</th>
-                    <th className="py-2 text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {bootstrap.products.map((p) => (
-                    <tr key={p.id}>
-                      <td className="py-2.5">
-                        <span className="font-bold">
-                          {p.image_emoji} {p.name}
+            <table className="w-full text-xs text-left">
+              <thead className="border-b text-gray-500">
+                <tr>
+                  <th className="py-2.5">Menu</th>
+                  <th className="py-2.5">Stasiun</th>
+                  <th className="py-2.5">Harga</th>
+                  <th className="py-2.5">Status</th>
+                  <th className="py-2.5 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {bootstrap.products.map((p) => (
+                  <tr key={p.id} className="hover:bg-gray-50/70">
+                    <td className="py-3">
+                      <span className="font-bold text-gray-900">
+                        {p.image_emoji} {p.name}
+                      </span>
+                      {p.is_combo && (
+                        <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-bold">
+                          Kombo
                         </span>
-                        {p.is_combo && (
-                          <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-bold">
-                            Kombo
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2.5 uppercase text-[10px] font-bold">{p.station}</td>
-                      <td className="py-2.5 font-bold">{formatIDR(p.price)}</td>
-                      <td className="py-2.5">
+                      )}
+                      {p.combo_items && (
+                        <p className="text-[11px] text-gray-500 mt-0.5">{p.combo_items}</p>
+                      )}
+                    </td>
+                    <td className="py-3 uppercase text-[10px] font-bold">
+                      <span
+                        className={`px-2 py-0.5 rounded-full ${
+                          p.station === "bar"
+                            ? "bg-purple-100 text-purple-800"
+                            : "bg-orange-100 text-orange-800"
+                        }`}
+                      >
+                        {p.station === "bar" ? "Bar" : "Dapur"}
+                      </span>
+                    </td>
+                    <td className="py-3 font-bold text-gray-800">{formatIDR(p.price)}</td>
+                    <td className="py-3">
+                      <button
+                        type="button"
+                        onClick={() => toggleProductAvailability(p)}
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
+                          p.available
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-red-100 text-red-700"
+                        }`}
+                      >
+                        {p.available ? "Tersedia" : "Habis"}
+                      </button>
+                    </td>
+                    <td className="py-3 text-right">
+                      <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => toggleProductAvailability(p)}
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            p.available
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-red-100 text-red-700"
-                          }`}
+                          onClick={() => openEditProductModal(p)}
+                          title="Edit Menu"
+                          className="p-1.5 text-gray-600 hover:bg-gray-100 rounded-lg"
                         >
-                          {p.available ? "Tersedia" : "Habis"}
+                          <Pencil className="w-3.5 h-3.5" />
                         </button>
-                      </td>
-                      <td className="py-2.5 text-right">
                         <button
                           type="button"
                           onClick={() => deleteProduct(p.id)}
+                          title="Hapus Menu"
                           className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
 
@@ -1096,6 +1095,176 @@ export default function AdminClient({
         settings={bootstrap.settings}
         onClose={() => setReceiptOrder(null)}
       />
+
+      {/* Pop-up Modal Tambah / Edit Menu */}
+      {productModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+            <div className="bg-[#714B67] text-white px-6 py-4 flex items-center justify-between">
+              <h3 className="font-bold text-base">
+                {editingProductId ? "Edit Menu / Paket Kombo" : "Tambah Menu / Paket Kombo"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setProductModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-white/15"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveProduct} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Nama Menu
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="cth: Hazelnut Latte"
+                  value={newProd.name}
+                  onChange={(e) => setNewProd({ ...newProd, name: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#714B67]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Kategori
+                  </label>
+                  <select
+                    value={newProd.category_id}
+                    onChange={(e) =>
+                      setNewProd({ ...newProd, category_id: e.target.value })
+                    }
+                    className="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm bg-white"
+                  >
+                    {bootstrap.categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Harga (Rp)
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={0}
+                    placeholder="28000"
+                    value={newProd.price}
+                    onChange={(e) => setNewProd({ ...newProd, price: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Stasiun Pembuatan
+                  </label>
+                  <select
+                    value={newProd.station}
+                    onChange={(e) =>
+                      setNewProd({
+                        ...newProd,
+                        station: e.target.value as "bar" | "kitchen",
+                      })
+                    }
+                    className="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm bg-white"
+                  >
+                    <option value="bar">Stasiun Bar (Barista)</option>
+                    <option value="kitchen">Stasiun Dapur (Kitchen)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Ikon / Emoji
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="cth: ☕"
+                    value={newProd.image_emoji}
+                    onChange={(e) =>
+                      setNewProd({ ...newProd, image_emoji: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Pilihan Catatan Cepat (pisahkan dengan koma)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Less Sugar, Extra Shot, No Ice"
+                  value={newProd.modifiers}
+                  onChange={(e) =>
+                    setNewProd({ ...newProd, modifiers: e.target.value })
+                  }
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm"
+                />
+              </div>
+
+              <div className="bg-gray-50 p-3.5 rounded-xl border border-gray-200 space-y-2.5">
+                <label className="flex items-center gap-2 text-xs font-bold text-gray-800 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newProd.is_combo}
+                    onChange={(e) =>
+                      setNewProd({ ...newProd, is_combo: e.target.checked })
+                    }
+                  />
+                  Tandai sebagai Paket Kombo
+                </label>
+
+                {newProd.is_combo && (
+                  <input
+                    type="text"
+                    placeholder="Isi kombo (cth: 1x Latte + 1x Croissant)"
+                    value={newProd.combo_items}
+                    onChange={(e) =>
+                      setNewProd({ ...newProd, combo_items: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 bg-white text-xs"
+                  />
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t">
+                <button
+                  type="button"
+                  onClick={() => setProductModalOpen(false)}
+                  className="px-4 py-2.5 rounded-xl border border-gray-300 text-xs sm:text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingProduct}
+                  className="px-5 py-2.5 rounded-xl bg-[#714B67] hover:bg-[#5A3B52] disabled:opacity-60 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-sm"
+                >
+                  <Plus className="w-4 h-4" />
+                  {savingProduct
+                    ? "Menyimpan..."
+                    : editingProductId
+                    ? "Simpan Perubahan"
+                    : "Simpan Menu"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
