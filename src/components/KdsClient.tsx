@@ -171,7 +171,7 @@ export default function KdsClient({
               return (
                 <div
                   key={t.id}
-                  className={`rounded-2xl border-2 p-4 flex flex-col justify-between gap-4 shadow-lg ${statusColor}`}
+                  className={`menu-touch-card animate-fade-in-up rounded-2xl border-2 p-4 flex flex-col justify-between gap-4 shadow-lg ${statusColor}`}
                 >
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-2 border-b border-white/10 pb-2.5">

@@ -713,7 +713,7 @@ export default function PosClient({
                   key={flr.id}
                   type="button"
                   onClick={() => setSelectedFloorId(flr.id)}
-                  className={`px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 ${
+                  className={`btn-touch px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 ${
                     selectedFloorId === flr.id
                       ? "bg-[#714B67] text-white shadow-sm"
                       : "bg-gray-100 text-gray-700 hover:bg-gray-200"
@@ -781,7 +781,7 @@ export default function PosClient({
                 <div
                   key={tbl.id}
                   onClick={() => handleSelectTable(tbl)}
-                  className={`relative cursor-pointer rounded-2xl p-4 border-2 shadow-sm flex flex-col items-center justify-center text-center min-h-[128px] transition active:scale-[0.98] ${
+                  className={`menu-touch-card relative cursor-pointer rounded-2xl p-4 border-2 shadow-sm flex flex-col items-center justify-center text-center min-h-[128px] ${
                     needsService
                       ? "bg-amber-50 border-amber-500 text-amber-950 ring-2 ring-amber-200"
                       : isOccupied
@@ -878,7 +878,7 @@ export default function PosClient({
                     key={tbl.id}
                     onClick={() => handleSelectTable(tbl)}
                     style={{ left: `${tbl.pos_x}px`, top: `${tbl.pos_y}px` }}
-                    className={`absolute cursor-pointer select-none transition transform hover:scale-[1.03] flex flex-col items-center justify-center p-3 border-2 shadow-md ${shapeClass} ${
+                    className={`menu-touch-card absolute cursor-pointer select-none flex flex-col items-center justify-center p-3 border-2 shadow-md ${shapeClass} ${
                       needsService
                         ? "bg-amber-50 border-amber-500 text-amber-950 ring-4 ring-amber-200/70"
                         : isOccupied
@@ -1372,9 +1372,9 @@ export default function PosClient({
                 <button
                   type="button"
                   onClick={() => setSelectedCatId("all")}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition ${
+                  className={`btn-touch px-3.5 py-1.5 rounded-full text-xs font-bold ${
                     selectedCatId === "all"
-                      ? "bg-[#714B67] text-white"
+                      ? "bg-[#714B67] text-white shadow-sm"
                       : "bg-gray-100 text-gray-700 hover:bg-gray-200"
                   }`}
                 >
@@ -1385,9 +1385,9 @@ export default function PosClient({
                     key={cat.id}
                     type="button"
                     onClick={() => setSelectedCatId(cat.id)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition ${
+                    className={`btn-touch px-3.5 py-1.5 rounded-full text-xs font-bold ${
                       selectedCatId === cat.id
-                        ? "bg-[#714B67] text-white"
+                        ? "bg-[#714B67] text-white shadow-sm"
                         : "bg-gray-100 text-gray-700 hover:bg-gray-200"
                     }`}
                   >
@@ -1404,8 +1404,10 @@ export default function PosClient({
                   type="button"
                   disabled={!product.available}
                   onClick={() => addProductToDraft(product)}
-                  className={`text-left bg-white rounded-2xl border p-4 transition flex flex-col justify-between gap-2 shadow-sm hover:shadow-md hover:border-[#714B67] ${
-                    !product.available ? "opacity-50 cursor-not-allowed" : "active:scale-[0.98]"
+                  className={`group text-left bg-white rounded-2xl border p-4 flex flex-col justify-between gap-2 shadow-sm ${
+                    !product.available
+                      ? "opacity-50 cursor-not-allowed"
+                      : "menu-touch-card hover:border-[#714B67]"
                   }`}
                 >
                   <div className="space-y-1.5">
@@ -1414,10 +1416,12 @@ export default function PosClient({
                         <img
                           src={product.image_emoji}
                           alt={product.name}
-                          className="w-12 h-12 rounded-xl object-cover border border-gray-200 shrink-0"
+                          className="w-12 h-12 rounded-xl object-cover border border-gray-200 shrink-0 transition-transform duration-300 group-hover:scale-110"
                         />
                       ) : (
-                        <span className="text-3xl">{product.image_emoji}</span>
+                        <span className="text-3xl transition-transform duration-200 group-hover:scale-110 inline-block">
+                          {product.image_emoji}
+                        </span>
                       )}
                       <div className="flex flex-col items-end gap-1">
                         <span
@@ -1456,7 +1460,7 @@ export default function PosClient({
                     <span className="font-extrabold text-sm text-[#714B67]">
                       {formatIDR(product.price)}
                     </span>
-                    <span className="w-6 h-6 rounded-full bg-purple-50 text-[#714B67] flex items-center justify-center">
+                    <span className="w-6 h-6 rounded-full bg-purple-50 text-[#714B67] group-hover:bg-[#714B67] group-hover:text-white group-hover:rotate-90 transition-all duration-200 flex items-center justify-center">
                       <Plus className="w-3.5 h-3.5" />
                     </span>
                   </div>

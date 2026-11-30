@@ -7,6 +7,55 @@
     background-color: #f4f5f7;
     color: #1f2937;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@layer utilities {
+  .animate-fade-in-up {
+    animation: fadeInUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .animate-pop-in {
+    animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .menu-touch-card {
+    @apply transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-lg active:scale-[0.96] active:translate-y-0;
+  }
+
+  .btn-touch {
+    @apply transition-all duration-150 ease-out active:scale-[0.95];
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
   }
 }
 

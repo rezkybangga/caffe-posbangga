@@ -390,7 +390,7 @@ export default function SelfOrderClient({
                 <div
                   key={p.id}
                   onClick={() => openProductModal(p)}
-                  className="group cursor-pointer bg-white rounded-2xl border border-gray-200/90 hover:border-[#714B67]/50 p-3.5 flex gap-3.5 shadow-sm hover:shadow-md transition"
+                  className="menu-touch-card group cursor-pointer bg-white rounded-2xl border border-gray-200/90 hover:border-[#714B67]/50 p-3.5 flex gap-3.5 shadow-sm"
                 >
                   {/* Product Photo Frame */}
                   <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-gradient-to-br from-purple-50 to-amber-50 border border-gray-100 overflow-hidden flex items-center justify-center shrink-0">
@@ -398,10 +398,12 @@ export default function SelfOrderClient({
                       <img
                         src={p.image_emoji}
                         alt={p.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
                       />
                     ) : (
-                      <span className="text-4xl">{p.image_emoji || "☕"}</span>
+                      <span className="text-4xl transition-transform duration-200 group-hover:scale-110">
+                        {p.image_emoji || "☕"}
+                      </span>
                     )}
 
                     {p.is_combo && (
@@ -456,8 +458,8 @@ export default function SelfOrderClient({
                       <span className="font-extrabold text-sm text-[#714B67]">
                         {formatIDR(p.price)}
                       </span>
-                      <span className="px-3 py-1 rounded-xl bg-[#714B67] group-hover:bg-[#5A3B52] text-white text-[11px] font-bold inline-flex items-center gap-1 shadow-sm">
-                        <Plus className="w-3 h-3" /> Pesan
+                      <span className="px-3 py-1 rounded-xl bg-[#714B67] group-hover:bg-[#5A3B52] group-hover:scale-105 transition-all duration-200 text-white text-[11px] font-bold inline-flex items-center gap-1 shadow-sm">
+                        <Plus className="w-3 h-3 transition-transform duration-200 group-hover:rotate-90" /> Pesan
                       </span>
                     </div>
                   </div>
@@ -509,7 +511,7 @@ export default function SelfOrderClient({
       {/* Product Detail & Modifier Bottom-Sheet Modal */}
       {selectedProduct && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl w-full max-w-md overflow-hidden shadow-2xl animate-pop-in">
             {/* Hero Image Banner */}
             <div className="relative h-48 bg-gradient-to-br from-[#2A1925] to-[#0E4D52] flex items-center justify-center">
               {isImageSrc(selectedProduct.image_emoji) ? (

@@ -599,9 +599,9 @@ export default function AdminClient({
 
         {/* TAB 1: OVERVIEW & REPORTS */}
         {tab === "overview" && (
-          <div className="space-y-5">
+          <div className="space-y-5 animate-fade-in-up">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm">
+              <div className="menu-touch-card bg-white p-5 rounded-2xl border border-gray-200 shadow-sm">
                 <p className="text-xs font-semibold text-gray-500">Total Omzet (Lunas)</p>
                 <p className="text-2xl font-extrabold text-[#714B67] mt-1">
                   {formatIDR(analytics.kpis.totalRevenue)}
@@ -1860,7 +1860,7 @@ export default function AdminClient({
       {/* Pop-up Modal Tambah / Edit Menu */}
       {productModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-pop-in">
             <div className="bg-[#714B67] text-white px-6 py-4 flex items-center justify-between">
               <h3 className="font-bold text-base">
                 {editingProductId ? "Edit Menu / Paket Kombo" : "Tambah Menu / Paket Kombo"}
@@ -2075,7 +2075,7 @@ export default function AdminClient({
       {/* Pop-up Modal Tambah / Edit User */}
       {userModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-pop-in">
             <div className="bg-[#714B67] text-white px-6 py-4 flex items-center justify-between">
               <h3 className="font-bold text-base">
                 {editingUserId ? "Edit Data User" : "Tambah User Baru"}
