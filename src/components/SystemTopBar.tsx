@@ -61,7 +61,7 @@ export function SystemTopBar({ dark = false }: { dark?: boolean }) {
 
   return (
     <div
-      className={`no-print w-full border-b px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs ${
+      className={`no-print w-full border-b px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs ${
         dark
           ? "bg-[#1f212b] border-white/10 text-gray-200"
           : "bg-white border-gray-200 text-gray-700"

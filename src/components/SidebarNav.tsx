@@ -360,7 +360,20 @@ export default function SidebarNav({
           <span className="font-bold text-sm truncate">{brand.title}</span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
+          {pendingSyncCount > 0 && onSyncNow && (
+            <button
+              type="button"
+              onClick={onSyncNow}
+              disabled={isOffline || syncing}
+              className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-300 text-gray-950 flex items-center gap-1 disabled:opacity-60"
+            >
+              <RefreshCw
+                className={`w-3 h-3 ${syncing ? "animate-spin" : ""}`}
+              />
+              Sync ({pendingSyncCount})
+            </button>
+          )}
           {onToggleOfflineSim && (
             <button
               type="button"

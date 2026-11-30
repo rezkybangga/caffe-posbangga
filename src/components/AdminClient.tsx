@@ -600,7 +600,7 @@ export default function AdminClient({
         {/* TAB 1: OVERVIEW & REPORTS */}
         {tab === "overview" && (
           <div className="space-y-5">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm">
                 <p className="text-xs font-semibold text-gray-500">Total Omzet (Lunas)</p>
                 <p className="text-2xl font-extrabold text-[#714B67] mt-1">
@@ -703,7 +703,7 @@ export default function AdminClient({
               <h3 className="font-bold text-sm text-gray-900 mb-3">
                 Riwayat Transaksi Terbaru
               </h3>
-              <table className="w-full text-xs text-left">
+              <table className="w-full min-w-[560px] text-xs text-left">
                 <thead className="text-gray-500 border-b">
                   <tr>
                     <th className="py-2">No. Order</th>

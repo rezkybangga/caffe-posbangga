@@ -72,6 +72,7 @@ export default function PosClient({
 }) {
   const [data, setData] = useState<BootstrapPayload>(initialData);
   const [view, setView] = useState<"floor" | "register">("floor");
+  const [mobileRegTab, setMobileRegTab] = useState<"catalog" | "cart">("catalog");
   const [selectedFloorId, setSelectedFloorId] = useState<string>(
     initialData.floors[0]?.id || "flr-1"
   );
@@ -267,6 +268,7 @@ export default function PosClient({
     setAppliedPromoCode(tbl.active_order?.promo_code || "");
     setPromoCodeInput(tbl.active_order?.promo_code || "");
     setRedeemPoints(tbl.active_order?.points_redeemed || 0);
+    setMobileRegTab(tbl.active_order ? "cart" : "catalog");
     setView("register");
   }
 
@@ -279,6 +281,7 @@ export default function PosClient({
     setAppliedPromoCode("");
     setPromoCodeInput("");
     setRedeemPoints(0);
+    setMobileRegTab("catalog");
     setView("register");
   }
 
@@ -769,8 +772,89 @@ export default function PosClient({
             </span>
           </div>
 
-          {/* Visual Floor Plan Canvas */}
-          <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 overflow-x-auto">
+          {/* Mobile/Tablet Responsive Table Cards (< md) */}
+          <div className="md:hidden grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {floorTables.map((tbl) => {
+              const isOccupied = Boolean(tbl.active_order) || tbl.status === "occupied";
+              const needsService = tbl.status === "needs_service";
+              return (
+                <div
+                  key={tbl.id}
+                  onClick={() => handleSelectTable(tbl)}
+                  className={`relative cursor-pointer rounded-2xl p-4 border-2 shadow-sm flex flex-col items-center justify-center text-center min-h-[128px] transition active:scale-[0.98] ${
+                    needsService
+                      ? "bg-amber-50 border-amber-500 text-amber-950 ring-2 ring-amber-200"
+                      : isOccupied
+                      ? "bg-[#017E84] border-[#015d61] text-white"
+                      : "bg-white border-emerald-500 text-gray-800"
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 font-extrabold text-base">
+                    <span>{tbl.name}</span>
+                    {needsService && (
+                      <BellRing className="w-4 h-4 text-amber-600 animate-bounce" />
+                    )}
+                  </div>
+                  <span
+                    className={`text-[11px] font-medium ${
+                      isOccupied && !needsService ? "text-teal-100" : "text-gray-500"
+                    }`}
+                  >
+                    {tbl.seats} Kursi
+                  </span>
+                  {tbl.active_order && (
+                    <div
+                      className={`mt-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                        needsService
+                          ? "bg-amber-200 text-amber-950"
+                          : "bg-black/20 text-white"
+                      }`}
+                    >
+                      {formatIDR(tbl.active_order.total)}
+                    </div>
+                  )}
+                  {needsService && tbl.service_note && (
+                    <button
+                      type="button"
+                      onClick={(e) => handleClearServiceCall(e, tbl.id)}
+                      className="mt-1.5 text-[10px] bg-amber-600 text-white px-2.5 py-0.5 rounded-full"
+                    >
+                      Selesai
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setQrPreviewTable(tbl);
+                    }}
+                    className={`absolute top-2 right-2 w-7 h-7 rounded-full border flex items-center justify-center ${
+                      isOccupied && !needsService
+                        ? "bg-white text-[#017E84] border-teal-200"
+                        : "bg-gray-900 text-white border-gray-700"
+                    }`}
+                  >
+                    <QrCode className="w-3.5 h-3.5" />
+                  </button>
+                  {isOccupied && !transferSourceTable && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setTransferSourceTable(tbl);
+                      }}
+                      className="absolute bottom-2 right-2 w-7 h-7 rounded-full bg-white text-gray-700 border border-gray-300 shadow flex items-center justify-center"
+                    >
+                      <ArrowRightLeft className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Visual Floor Plan Canvas (md+) */}
+          <div className="hidden md:block bg-white rounded-2xl border border-gray-200 shadow-sm p-6 overflow-x-auto">
             <div
               className="relative min-w-[680px] h-[440px] rounded-xl border-2 border-dashed border-gray-200"
               style={{
@@ -875,9 +959,48 @@ export default function PosClient({
         </main>
       ) : (
         /* POS REGISTER SCREEN */
-        <main className="flex-1 min-w-0 max-w-[1600px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <main className="flex-1 min-w-0 max-w-[1600px] w-full mx-auto p-3 sm:p-4 flex flex-col lg:grid lg:grid-cols-12 gap-4">
+          {/* Mobile / Tablet Switcher (< lg) */}
+          <div className="lg:hidden flex items-center justify-between gap-2 bg-white p-2 rounded-2xl border border-gray-200 shadow-sm">
+            <button
+              type="button"
+              onClick={() => setView("floor")}
+              className="px-3 py-2 rounded-xl text-xs font-bold text-[#714B67] bg-purple-50 flex items-center gap-1 shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> Meja
+            </button>
+            <div className="flex-1 grid grid-cols-2 gap-1 bg-gray-100 p-1 rounded-xl">
+              <button
+                type="button"
+                onClick={() => setMobileRegTab("catalog")}
+                className={`py-2 rounded-lg text-xs font-bold transition ${
+                  mobileRegTab === "catalog"
+                    ? "bg-white text-[#714B67] shadow-sm"
+                    : "text-gray-600"
+                }`}
+              >
+                Menu Kafe
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileRegTab("cart")}
+                className={`py-2 rounded-lg text-xs font-bold transition ${
+                  mobileRegTab === "cart"
+                    ? "bg-white text-[#017E84] shadow-sm"
+                    : "text-gray-600"
+                }`}
+              >
+                Keranjang ({draftCart.reduce((s, d) => s + d.qty, 0) + (activeOrder?.items.length || 0)})
+              </button>
+            </div>
+          </div>
+
           {/* LEFT: Order Cart & Controls */}
-          <section className="lg:col-span-5 xl:col-span-4 bg-white rounded-2xl border border-gray-200 shadow-sm flex flex-col max-h-[calc(100vh-2rem)]">
+          <section
+            className={`lg:col-span-5 xl:col-span-4 bg-white rounded-2xl border border-gray-200 shadow-sm flex-col lg:max-h-[calc(100vh-5rem)] lg:sticky lg:top-4 ${
+              mobileRegTab === "cart" ? "flex" : "hidden lg:flex"
+            }`}
+          >
             <div className="p-4 border-b border-gray-200 flex items-center justify-between gap-2">
               <button
                 type="button"
@@ -1228,7 +1351,11 @@ export default function PosClient({
           </section>
 
           {/* RIGHT: Product Catalog */}
-          <section className="lg:col-span-7 xl:col-span-8 flex flex-col gap-3">
+          <section
+            className={`lg:col-span-7 xl:col-span-8 flex-col gap-3 ${
+              mobileRegTab === "catalog" ? "flex" : "hidden lg:flex"
+            }`}
+          >
             <div className="bg-white p-3.5 rounded-2xl border border-gray-200 shadow-sm space-y-3">
               <div className="relative">
                 <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-3" />
@@ -1336,6 +1463,22 @@ export default function PosClient({
                 </button>
               ))}
             </div>
+
+            {/* Mobile Sticky Cart Summary Bar */}
+            {(draftCart.length > 0 || activeOrder) && (
+              <div className="lg:hidden sticky bottom-3 z-20">
+                <button
+                  type="button"
+                  onClick={() => setMobileRegTab("cart")}
+                  className="w-full bg-[#017E84] text-white rounded-2xl px-4 py-3.5 shadow-xl flex items-center justify-between text-sm font-bold"
+                >
+                  <span>
+                    Lihat Keranjang ({draftCart.reduce((s, d) => s + d.qty, 0) + (activeOrder?.items.length || 0)} item)
+                  </span>
+                  <span>{formatIDR(calculations.remainingDue)} →</span>
+                </button>
+              </div>
+            )}
           </section>
         </main>
       )}
