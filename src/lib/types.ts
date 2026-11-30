@@ -24,6 +24,11 @@ export interface CafeSettings {
   sidebar_title: string;
   sidebar_subtitle: string;
   cafe_logo: string;
+  receipt_paper_size: "58mm" | "80mm" | "a4";
+  receipt_template: "classic" | "modern" | "elegant";
+  receipt_header: string;
+  receipt_footer: string;
+  receipt_show_logo: boolean;
   dine_in_tax_rate: number;
   dine_in_service_rate: number;
   takeaway_tax_rate: number;

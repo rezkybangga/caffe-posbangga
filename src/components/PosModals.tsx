@@ -501,6 +501,216 @@ export function SplitBillModal({
   );
 }
 
+export function ReceiptPreview({
+  order,
+  settings,
+}: {
+  order: Order;
+  settings: CafeSettings;
+}) {
+  const paper = settings.receipt_paper_size || "80mm";
+  const template = settings.receipt_template || "classic";
+
+  const widthClass =
+    paper === "58mm"
+      ? "max-w-[235px] p-3.5 text-[11px]"
+      : paper === "a4"
+      ? "max-w-[540px] p-7 text-xs"
+      : "max-w-[320px] p-5 text-xs";
+
+  const isModern = template === "modern";
+  const isElegant = template === "elegant";
+
+  return (
+    <div
+      className={`mx-auto bg-white text-gray-800 space-y-3 ${widthClass} ${
+        isModern
+          ? "font-sans rounded-xl border border-gray-200"
+          : isElegant
+          ? "font-sans rounded-xl border-2 border-[#714B67]/30"
+          : "font-mono"
+      }`}
+    >
+      {/* Header */}
+      <div
+        className={`text-center pb-3 ${
+          isModern
+            ? "bg-[#714B67] text-white -mx-4 -mt-4 px-4 py-4 rounded-t-xl mb-3"
+            : isElegant
+            ? "border-b-2 border-[#714B67]/25"
+            : "border-b border-dashed border-gray-300"
+        }`}
+      >
+        {settings.receipt_show_logo && settings.cafe_logo && (
+          <img
+            src={settings.cafe_logo}
+            alt={settings.cafe_name}
+            className="w-12 h-12 rounded-xl object-cover mx-auto mb-2 border border-white/20 bg-white"
+          />
+        )}
+        <p
+          className={`font-bold ${
+            paper === "58mm" ? "text-sm" : "text-base"
+          } font-sans`}
+        >
+          {settings.cafe_name}
+        </p>
+        <p
+          className={`text-[10px] ${
+            isModern ? "text-purple-100" : "text-gray-500"
+          }`}
+        >
+          {settings.cafe_address}
+        </p>
+        <p
+          className={`text-[10px] ${
+            isModern ? "text-purple-100" : "text-gray-500"
+          }`}
+        >
+          Telp: {settings.cafe_phone}
+        </p>
+        {settings.receipt_header && (
+          <p
+            className={`text-[10px] mt-1 font-semibold ${
+              isModern ? "text-amber-200" : "text-[#714B67]"
+            }`}
+          >
+            {settings.receipt_header}
+          </p>
+        )}
+      </div>
+
+      {/* Order Meta */}
+      <div className="space-y-1 text-[11px]">
+        <div className="flex justify-between">
+          <span className="text-gray-500">No. Struk:</span>
+          <span className="font-bold">{order.order_number}</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-gray-500">Waktu:</span>
+          <span>{formatDateTime(order.updated_at)}</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-gray-500">Tipe / Meja:</span>
+          <span>
+            {order.order_type === "dine_in" ? "Dine-In" : "Takeaway"}
+            {order.table_name ? ` (Meja ${order.table_name})` : ""}
+          </span>
+        </div>
+        {order.member_name && (
+          <div className="flex justify-between">
+            <span className="text-gray-500">Member:</span>
+            <span className="font-semibold">{order.member_name}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Items */}
+      <div
+        className={`py-2.5 space-y-1.5 ${
+          isModern || isElegant
+            ? "border-t border-b border-gray-200"
+            : "border-t border-b border-dashed border-gray-300"
+        }`}
+      >
+        {order.items.map((it) => (
+          <div key={it.id}>
+            <div className="flex justify-between gap-2">
+              <span className="font-semibold">
+                {it.qty}x {it.product_name}
+              </span>
+              <span className="shrink-0">
+                {formatIDR(it.qty * it.unit_price)}
+              </span>
+            </div>
+            {it.notes && (
+              <p className="text-[10px] text-gray-500 pl-3">* {it.notes}</p>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Totals */}
+      <div
+        className={`space-y-1 ${
+          isElegant ? "bg-purple-50/70 p-2.5 rounded-lg" : ""
+        }`}
+      >
+        <div className="flex justify-between">
+          <span>Subtotal</span>
+          <span>{formatIDR(order.subtotal)}</span>
+        </div>
+        {order.discount_amount > 0 && (
+          <div className="flex justify-between text-emerald-700">
+            <span>Diskon/Promo</span>
+            <span>-{formatIDR(order.discount_amount)}</span>
+          </div>
+        )}
+        <div className="flex justify-between">
+          <span>Pajak ({order.tax_rate}%)</span>
+          <span>{formatIDR(order.tax_amount)}</span>
+        </div>
+        {order.service_amount > 0 && (
+          <div className="flex justify-between">
+            <span>Biaya Layanan ({order.service_rate}%)</span>
+            <span>{formatIDR(order.service_amount)}</span>
+          </div>
+        )}
+        {order.tip_amount > 0 && (
+          <div className="flex justify-between">
+            <span>Tip</span>
+            <span>{formatIDR(order.tip_amount)}</span>
+          </div>
+        )}
+        <div
+          className={`flex justify-between font-bold text-sm pt-1.5 ${
+            isModern || isElegant
+              ? "border-t border-gray-300 text-[#714B67]"
+              : "border-t border-dashed border-gray-300"
+          }`}
+        >
+          <span>TOTAL</span>
+          <span>{formatIDR(order.total + order.tip_amount)}</span>
+        </div>
+      </div>
+
+      {order.payments.length > 0 && (
+        <div
+          className={`pt-2 space-y-1 text-[11px] ${
+            isModern || isElegant
+              ? "border-t border-gray-200"
+              : "border-t border-dashed border-gray-300"
+          }`}
+        >
+          <p className="font-bold">Rincian Pembayaran:</p>
+          {order.payments.map((p: Payment) => (
+            <div key={p.id} className="flex justify-between">
+              <span>
+                {p.method.toUpperCase()} ({p.split_label || "Bayar"})
+              </span>
+              <span>{formatIDR(p.amount + p.tip_amount)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="text-center text-[11px] text-gray-500 pt-2 space-y-0.5">
+        <p className="font-semibold text-gray-700">
+          {settings.receipt_footer || "Terima kasih telah berkunjung!"}
+        </p>
+        <p className="text-[9px] text-gray-400">
+          Ukuran: {paper.toUpperCase()} • Template:{" "}
+          {template === "modern"
+            ? "Modern"
+            : template === "elegant"
+            ? "Cafe Elegant"
+            : "Klasik Thermal"}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 interface ReceiptModalProps {
   order: Order | null;
   settings: CafeSettings;
@@ -510,116 +720,33 @@ interface ReceiptModalProps {
 export function ReceiptModal({ order, settings, onClose }: ReceiptModalProps) {
   if (!order) return null;
 
+  const modalMaxWidth =
+    settings.receipt_paper_size === "a4"
+      ? "max-w-2xl"
+      : settings.receipt_paper_size === "58mm"
+      ? "max-w-xs"
+      : "max-w-sm";
+
   return (
     <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+      <div
+        className={`bg-white rounded-2xl shadow-2xl w-full ${modalMaxWidth} overflow-hidden`}
+      >
         <div className="no-print bg-gray-900 text-white px-5 py-3 flex items-center justify-between">
           <span className="font-semibold text-sm flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-amber-400" /> Struk Pembayaran
+            <Sparkles className="w-4 h-4 text-amber-400" /> Struk (
+            {(settings.receipt_paper_size || "80mm").toUpperCase()})
           </span>
           <button onClick={onClose} className="p-1 rounded hover:bg-white/10">
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-6 font-mono text-xs text-gray-800 space-y-3 max-h-[75vh] overflow-y-auto">
-          <div className="text-center border-b border-dashed border-gray-300 pb-3">
-            <p className="font-bold text-base font-sans">{settings.cafe_name}</p>
-            <p className="text-[11px] text-gray-500">{settings.cafe_address}</p>
-            <p className="text-[11px] text-gray-500">Telp: {settings.cafe_phone}</p>
-          </div>
-
-          <div className="space-y-1 text-[11px]">
-            <div className="flex justify-between">
-              <span>No. Struk:</span>
-              <span className="font-bold">{order.order_number}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Waktu:</span>
-              <span>{formatDateTime(order.updated_at)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Tipe / Meja:</span>
-              <span>
-                {order.order_type === "dine_in" ? "Dine-In" : "Takeaway"}
-                {order.table_name ? ` (Meja ${order.table_name})` : ""}
-              </span>
-            </div>
-            {order.member_name && (
-              <div className="flex justify-between">
-                <span>Member:</span>
-                <span>{order.member_name}</span>
-              </div>
-            )}
-          </div>
-
-          <div className="border-t border-b border-dashed border-gray-300 py-2 space-y-1.5">
-            {order.items.map((it) => (
-              <div key={it.id}>
-                <div className="flex justify-between">
-                  <span className="font-semibold">
-                    {it.qty}x {it.product_name}
-                  </span>
-                  <span>{formatIDR(it.qty * it.unit_price)}</span>
-                </div>
-                {it.notes && <p className="text-[10px] text-gray-500 pl-3">* {it.notes}</p>}
-              </div>
-            ))}
-          </div>
-
-          <div className="space-y-1">
-            <div className="flex justify-between">
-              <span>Subtotal</span>
-              <span>{formatIDR(order.subtotal)}</span>
-            </div>
-            {order.discount_amount > 0 && (
-              <div className="flex justify-between text-emerald-700">
-                <span>Diskon/Promo</span>
-                <span>-{formatIDR(order.discount_amount)}</span>
-              </div>
-            )}
-            <div className="flex justify-between">
-              <span>Pajak ({order.tax_rate}%)</span>
-              <span>{formatIDR(order.tax_amount)}</span>
-            </div>
-            {order.service_amount > 0 && (
-              <div className="flex justify-between">
-                <span>Biaya Layanan ({order.service_rate}%)</span>
-                <span>{formatIDR(order.service_amount)}</span>
-              </div>
-            )}
-            {order.tip_amount > 0 && (
-              <div className="flex justify-between">
-                <span>Tip</span>
-                <span>{formatIDR(order.tip_amount)}</span>
-              </div>
-            )}
-            <div className="flex justify-between font-bold text-sm pt-1 border-t border-dashed border-gray-300">
-              <span>TOTAL</span>
-              <span>{formatIDR(order.total + order.tip_amount)}</span>
-            </div>
-          </div>
-
-          {order.payments.length > 0 && (
-            <div className="border-t border-dashed border-gray-300 pt-2 space-y-1 text-[11px]">
-              <p className="font-bold">Rincian Pembayaran:</p>
-              {order.payments.map((p: Payment) => (
-                <div key={p.id} className="flex justify-between">
-                  <span>
-                    {p.method.toUpperCase()} ({p.split_label || "Bayar"})
-                  </span>
-                  <span>{formatIDR(p.amount + p.tip_amount)}</span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <p className="text-center text-[11px] text-gray-500 pt-2">
-            Terima kasih telah berkunjung!
-          </p>
+        <div className="p-4 max-h-[75vh] overflow-y-auto bg-gray-50">
+          <ReceiptPreview order={order} settings={settings} />
         </div>
 
-        <div className="no-print px-5 py-3 bg-gray-50 border-t flex gap-2">
+        <div className="no-print px-5 py-3 bg-white border-t flex gap-2">
           <button
             type="button"
             onClick={() => window.print()}

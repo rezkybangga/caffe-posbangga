@@ -20,7 +20,8 @@ import {
   X,
 } from "lucide-react";
 import SidebarNav, { type AdminTabId } from "./SidebarNav";
-import { ReceiptModal } from "./PosModals";
+import { ReceiptModal, ReceiptPreview } from "./PosModals";
+import { AppFooter, SystemTopBar } from "./SystemTopBar";
 import type {
   AppUser,
   CafeSettings,
@@ -446,7 +447,83 @@ export default function AdminClient({
     taxes: "Pajak, Layanan, Happy Hour & Profil Kafe",
     loyalty: "Promo, Member Loyalitas & Gift Card",
     users: "Manajemen User & Staf Kafe",
-    settings: "Pengaturan Aplikasi & Branding Kafe",
+    settings: "Pengaturan Nama & Logo Kafe",
+    receipt: "Pengaturan Struk, Ukuran Kertas & Template",
+  };
+
+  const sampleReceiptOrder: Order = {
+    id: "preview-ord",
+    order_number: "POS-0088",
+    table_id: "tbl-2",
+    table_name: "T02",
+    order_type: "dine_in",
+    source: "pos",
+    status: "paid",
+    member_id: "mem-1",
+    member_name: "Budi Santoso",
+    promo_code: null,
+    happy_hour_applied: false,
+    discount_amount: 0,
+    points_redeemed: 0,
+    subtotal: 82000,
+    tax_rate: settingsForm.dine_in_tax_rate,
+    tax_amount: Math.round((82000 * settingsForm.dine_in_tax_rate) / 100),
+    service_rate: settingsForm.dine_in_service_rate,
+    service_amount: Math.round((82000 * settingsForm.dine_in_service_rate) / 100),
+    tip_amount: 5000,
+    total:
+      82000 +
+      Math.round((82000 * settingsForm.dine_in_tax_rate) / 100) +
+      Math.round((82000 * settingsForm.dine_in_service_rate) / 100),
+    paid_amount:
+      82000 +
+      Math.round((82000 * settingsForm.dine_in_tax_rate) / 100) +
+      Math.round((82000 * settingsForm.dine_in_service_rate) / 100),
+    notes: null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    items: [
+      {
+        id: "p1",
+        order_id: "preview-ord",
+        product_id: "prd-1",
+        product_name: "Kopi Susu Gula Aren",
+        station: "bar",
+        qty: 2,
+        paid_qty: 2,
+        unit_price: 28000,
+        notes: "Less Sugar",
+        kds_status: "served",
+        created_at: new Date().toISOString(),
+      },
+      {
+        id: "p2",
+        order_id: "preview-ord",
+        product_id: "prd-8",
+        product_name: "Butter Croissant",
+        station: "kitchen",
+        qty: 1,
+        paid_qty: 1,
+        unit_price: 26000,
+        notes: "Hangatkan",
+        kds_status: "served",
+        created_at: new Date().toISOString(),
+      },
+    ],
+    payments: [
+      {
+        id: "pay-1",
+        order_id: "preview-ord",
+        amount:
+          82000 +
+          Math.round((82000 * settingsForm.dine_in_tax_rate) / 100) +
+          Math.round((82000 * settingsForm.dine_in_service_rate) / 100),
+        tip_amount: 5000,
+        method: "qris",
+        split_label: "Full Payment",
+        created_at: new Date().toISOString(),
+      },
+    ],
   };
 
   return (
@@ -461,6 +538,9 @@ export default function AdminClient({
         activeAdminTab={tab}
         onSelectAdminTab={setTab}
       />
+
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+        <SystemTopBar />
 
       <main className="flex-1 min-w-0 max-w-[1600px] w-full mx-auto p-4 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1534,7 +1614,205 @@ export default function AdminClient({
             </div>
           </div>
         )}
+
+        {/* TAB 8: RECEIPT SETTINGS */}
+        {tab === "receipt" && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <form
+              onSubmit={handleSaveSettings}
+              className="lg:col-span-7 bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-5 h-fit"
+            >
+              <div>
+                <h3 className="font-bold text-base text-gray-900">
+                  Pengaturan Kertas &amp; Template Struk Pembayaran
+                </h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Pilih ukuran kertas printer kasir, gaya tampilan struk, dan catatan khusus di struk.
+                </p>
+              </div>
+
+              {/* Paper Size */}
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-2">
+                  Ukuran Kertas Struk
+                </label>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {[
+                    {
+                      id: "58mm",
+                      title: "58 mm",
+                      desc: "Thermal Mini / Bluetooth",
+                    },
+                    {
+                      id: "80mm",
+                      title: "80 mm",
+                      desc: "Thermal Standar Kasir",
+                    },
+                    {
+                      id: "a4",
+                      title: "A4 / Lebar",
+                      desc: "Printer Inkjet / Laser",
+                    },
+                  ].map((ps) => {
+                    const active = settingsForm.receipt_paper_size === ps.id;
+                    return (
+                      <button
+                        key={ps.id}
+                        type="button"
+                        onClick={() =>
+                          setSettingsForm({
+                            ...settingsForm,
+                            receipt_paper_size: ps.id as CafeSettings["receipt_paper_size"],
+                          })
+                        }
+                        className={`p-3 rounded-xl border text-left transition ${
+                          active
+                            ? "border-[#714B67] bg-purple-50 ring-2 ring-[#714B67]/30"
+                            : "border-gray-200 hover:bg-gray-50"
+                        }`}
+                      >
+                        <p className="font-extrabold text-sm text-gray-900">
+                          {ps.title}
+                        </p>
+                        <p className="text-[11px] text-gray-500 mt-0.5">{ps.desc}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Receipt Display Template */}
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-2">
+                  Template Mode Tampilan Struk
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {[
+                    {
+                      id: "classic",
+                      title: "Klasik Thermal",
+                      desc: "Font mesin kasir monospace & garis putus-putus",
+                    },
+                    {
+                      id: "modern",
+                      title: "Modern Minimalist",
+                      desc: "Header blok warna kafe & tipografi rapi",
+                    },
+                    {
+                      id: "elegant",
+                      title: "Cafe Elegant",
+                      desc: "Bingkai elegan dengan kotak ringkasan total",
+                    },
+                  ].map((tpl) => {
+                    const active = settingsForm.receipt_template === tpl.id;
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() =>
+                          setSettingsForm({
+                            ...settingsForm,
+                            receipt_template: tpl.id as CafeSettings["receipt_template"],
+                          })
+                        }
+                        className={`p-3 rounded-xl border text-left transition ${
+                          active
+                            ? "border-[#017E84] bg-teal-50 ring-2 ring-[#017E84]/30"
+                            : "border-gray-200 hover:bg-gray-50"
+                        }`}
+                      >
+                        <p className="font-extrabold text-xs text-gray-900">
+                          {tpl.title}
+                        </p>
+                        <p className="text-[11px] text-gray-500 mt-1">{tpl.desc}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Custom Header / Footer & Logo Toggle */}
+              <div className="space-y-3 pt-2 border-t border-gray-100">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Catatan Atas Struk (Opsional — mis. Info WiFi / IG)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="cth: Free WiFi: KopiNusantara • IG: @kopinusantara"
+                    value={settingsForm.receipt_header}
+                    onChange={(e) =>
+                      setSettingsForm({
+                        ...settingsForm,
+                        receipt_header: e.target.value,
+                      })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Ucapan Bawah Struk (Footer)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="cth: Terima kasih telah berkunjung!"
+                    value={settingsForm.receipt_footer}
+                    onChange={(e) =>
+                      setSettingsForm({
+                        ...settingsForm,
+                        receipt_footer: e.target.value,
+                      })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs"
+                  />
+                </div>
+
+                <label className="flex items-center gap-2 text-xs font-semibold text-gray-800 cursor-pointer pt-1">
+                  <input
+                    type="checkbox"
+                    checked={settingsForm.receipt_show_logo}
+                    onChange={(e) =>
+                      setSettingsForm({
+                        ...settingsForm,
+                        receipt_show_logo: e.target.checked,
+                      })
+                    }
+                  />
+                  Tampilkan Logo Kafe di Bagian Atas Struk
+                </label>
+              </div>
+
+              <button
+                type="submit"
+                className="px-6 py-2.5 rounded-xl bg-[#714B67] hover:bg-[#5A3B52] text-white text-sm font-bold shadow-sm"
+              >
+                Simpan Pengaturan Struk
+              </button>
+            </form>
+
+            {/* Live Receipt Preview */}
+            <div className="lg:col-span-5 bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-3 h-fit">
+              <div className="flex items-center justify-between text-xs font-bold text-gray-700">
+                <span className="flex items-center gap-1.5">
+                  <Printer className="w-4 h-4 text-[#714B67]" />
+                  Pratinjau Struk ({settingsForm.receipt_paper_size.toUpperCase()})
+                </span>
+                <span className="text-[11px] text-gray-500 font-normal">
+                  Live Preview
+                </span>
+              </div>
+
+              <div className="bg-gray-100 rounded-xl p-4 overflow-x-auto border border-gray-200">
+                <ReceiptPreview order={sampleReceiptOrder} settings={settingsForm} />
+              </div>
+            </div>
+          </div>
+        )}
       </main>
+        <AppFooter />
+      </div>
 
       <ReceiptModal
         order={receiptOrder}

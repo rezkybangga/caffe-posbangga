@@ -179,6 +179,10 @@ export default function LoginPage() {
               <QrCode className="w-3.5 h-3.5" /> Buka Self-Order QR
             </Link>
           </div>
+
+          <p className="text-center text-[11px] text-gray-400 pt-1">
+            Aplikasi dibuat oleh <strong className="text-[#714B67]">qtechnology</strong>
+          </p>
         </form>
       </div>
     </div>

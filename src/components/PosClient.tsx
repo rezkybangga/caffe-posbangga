@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import SidebarNav from "./SidebarNav";
 import { PaymentModal, ReceiptModal, SplitBillModal } from "./PosModals";
+import { AppFooter, SystemTopBar } from "./SystemTopBar";
 import type {
   CafeSettings,
   CafeTable,
@@ -695,6 +696,9 @@ export default function PosClient({
           <span>{toast}</span>
         </div>
       )}
+
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+        <SystemTopBar />
 
       {view === "floor" ? (
         <main className="flex-1 min-w-0 max-w-[1600px] w-full mx-auto p-4 sm:p-6 space-y-5">
@@ -1442,6 +1446,9 @@ export default function PosClient({
         settings={data.settings}
         onClose={() => setReceiptOrder(null)}
       />
+
+        <AppFooter />
+      </div>
     </div>
   );
 }

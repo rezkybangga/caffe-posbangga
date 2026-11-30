@@ -20,6 +20,9 @@ export async function getSettings(): Promise<CafeSettings> {
   for (const row of res.rows) {
     map[String(row.key)] = String(row.value);
   }
+  const paperSize = map.receipt_paper_size;
+  const template = map.receipt_template;
+
   return {
     cafe_name: map.cafe_name || "Kopi Nusantara POS",
     cafe_address: map.cafe_address || "Jl. Sudirman No. 88, Jakarta Selatan",
@@ -27,6 +30,13 @@ export async function getSettings(): Promise<CafeSettings> {
     sidebar_title: map.sidebar_title || "Kopi Nusantara",
     sidebar_subtitle: map.sidebar_subtitle || "Odoo Cafe POS",
     cafe_logo: map.cafe_logo || "",
+    receipt_paper_size:
+      paperSize === "58mm" || paperSize === "a4" ? paperSize : "80mm",
+    receipt_template:
+      template === "modern" || template === "elegant" ? template : "classic",
+    receipt_header: map.receipt_header || "",
+    receipt_footer: map.receipt_footer || "Terima kasih telah berkunjung!",
+    receipt_show_logo: map.receipt_show_logo !== "false",
     dine_in_tax_rate: Number(map.dine_in_tax_rate ?? 10),
     dine_in_service_rate: Number(map.dine_in_service_rate ?? 5),
     takeaway_tax_rate: Number(map.takeaway_tax_rate ?? 10),

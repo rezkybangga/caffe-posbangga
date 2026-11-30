@@ -15,6 +15,7 @@ import {
   MonitorPlay,
   Percent,
   QrCode,
+  Receipt,
   RefreshCw,
   Settings,
   ShieldCheck,
@@ -32,7 +33,8 @@ export type AdminTabId =
   | "taxes"
   | "loyalty"
   | "users"
-  | "settings";
+  | "settings"
+  | "receipt";
 
 export interface SidebarBranding {
   title?: string;
@@ -63,7 +65,8 @@ const ADMIN_SUBMENUS: Array<{
   { id: "taxes", label: "Pajak & Happy Hour", icon: Percent },
   { id: "loyalty", label: "Promo, Member & Gift", icon: Gift },
   { id: "users", label: "Manajemen User", icon: UserCog },
-  { id: "settings", label: "Pengaturan", icon: Settings },
+  { id: "settings", label: "Nama & Logo Kafe", icon: Settings },
+  { id: "receipt", label: "Pengaturan Struk", icon: Receipt },
 ];
 
 export default function SidebarNav({

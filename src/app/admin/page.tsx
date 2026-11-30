@@ -30,6 +30,7 @@ export default async function AdminPage({
     "loyalty",
     "users",
     "settings",
+    "receipt",
   ];
   const initialTab: AdminTabId = validTabs.includes(sp.tab as AdminTabId)
     ? (sp.tab as AdminTabId)

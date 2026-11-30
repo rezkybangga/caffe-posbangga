@@ -425,7 +425,7 @@ export default function SelfOrderClient({
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-2">
+          <div className="grid grid-cols-1 gap-2">
               {cart.length > 0 && (
                 <button
                   type="button"
@@ -442,12 +442,16 @@ export default function SelfOrderClient({
                 onClick={() => handleSubmitOrder(true)}
                 className="w-full py-3 rounded-xl bg-[#017E84] text-white font-bold text-sm"
               >
-                Kirim & Bayar Mandiri via QRIS
+                Kirim &amp; Bayar Mandiri via QRIS
               </button>
             </div>
           </div>
         </div>
       )}
+
+      <footer className="text-center text-[11px] text-gray-400 py-4">
+        Aplikasi dibuat oleh <strong className="text-[#714B67]">qtechnology</strong>
+      </footer>
     </div>
   );
 }

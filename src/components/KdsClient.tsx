@@ -12,6 +12,7 @@ import {
   QrCode,
 } from "lucide-react";
 import SidebarNav from "./SidebarNav";
+import { AppFooter, SystemTopBar } from "./SystemTopBar";
 import type { CafeSettings, SessionUser } from "@/lib/types";
 import { formatTime } from "@/lib/format";
 
@@ -89,6 +90,9 @@ export default function KdsClient({
           logo: initialSettings?.cafe_logo,
         }}
       />
+
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+        <SystemTopBar dark />
 
       <main className="flex-1 min-w-0 max-w-[1600px] w-full mx-auto p-4 sm:p-6 space-y-5">
         {/* KDS Toolbar */}
@@ -286,6 +290,8 @@ export default function KdsClient({
           </div>
         )}
       </main>
+        <AppFooter dark />
+      </div>
     </div>
   );
 }
