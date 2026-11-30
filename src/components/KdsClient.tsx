@@ -13,6 +13,11 @@ import {
 } from "lucide-react";
 import SidebarNav from "./SidebarNav";
 import { AppFooter, SystemTopBar } from "./SystemTopBar";
+import {
+  AnimatedToast,
+  LoadingOverlay,
+  type ToastNotice,
+} from "./FeedbackUI";
 import type { CafeSettings, SessionUser } from "@/lib/types";
 import { formatTime } from "@/lib/format";
 
@@ -43,6 +48,8 @@ export default function KdsClient({
   const [tickets, setTickets] = useState<KdsTicket[]>([]);
   const [loading, setLoading] = useState(true);
   const [printTicket, setPrintTicket] = useState<KdsTicket | null>(null);
+  const [notice, setNotice] = useState<ToastNotice | null>(null);
+  const [busyLabel, setBusyLabel] = useState<string | null>(null);
 
   const loadTickets = useCallback(async () => {
     try {
@@ -64,12 +71,30 @@ export default function KdsClient({
   }, [loadTickets]);
 
   async function updateStatus(itemId: string, nextStatus: KdsTicket["kds_status"]) {
-    await fetch("/api/kds", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ item_id: itemId, kds_status: nextStatus }),
-    });
-    await loadTickets();
+    setBusyLabel("Memperbarui status pesanan...");
+    try {
+      await fetch("/api/kds", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ item_id: itemId, kds_status: nextStatus }),
+      });
+      const label =
+        nextStatus === "preparing"
+          ? "Pesanan mulai dibuat"
+          : nextStatus === "ready"
+          ? "Pesanan siap saji!"
+          : "Pesanan selesai diantar!";
+      setNotice({
+        id: Date.now(),
+        title: "Status Diperbarui",
+        message: label,
+        type: "success",
+      });
+      setTimeout(() => setNotice(null), 3000);
+      await loadTickets();
+    } finally {
+      setBusyLabel(null);
+    }
   }
 
   function minutesSince(iso: string) {
@@ -93,6 +118,8 @@ export default function KdsClient({
 
       <div className="flex-1 min-w-0 flex flex-col min-h-screen">
         <SystemTopBar dark />
+        <AnimatedToast notice={notice} onClose={() => setNotice(null)} />
+        <LoadingOverlay show={Boolean(busyLabel)} label={busyLabel || ""} />
 
       <main className="flex-1 min-w-0 max-w-[1600px] w-full mx-auto p-4 sm:p-6 space-y-5">
         {/* KDS Toolbar */}

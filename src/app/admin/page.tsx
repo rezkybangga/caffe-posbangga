@@ -57,7 +57,7 @@ export default async function AdminPage({
         GROUP BY method
       `),
       db.execute(
-        "SELECT id, username, name, role, phone, address, created_at FROM users ORDER BY created_at DESC"
+        "SELECT id, username, name, role, phone, address, avatar, created_at FROM users ORDER BY created_at DESC"
       ),
     ]);
 
@@ -68,6 +68,7 @@ export default async function AdminPage({
     role: String(r.role) as UserRole,
     phone: r.phone ? String(r.phone) : null,
     address: r.address ? String(r.address) : null,
+    avatar: r.avatar ? String(r.avatar) : null,
     created_at: String(r.created_at),
   }));
 

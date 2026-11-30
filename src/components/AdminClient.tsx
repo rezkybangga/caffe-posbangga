@@ -22,6 +22,11 @@ import {
 import SidebarNav, { type AdminTabId } from "./SidebarNav";
 import { ReceiptModal, ReceiptPreview } from "./PosModals";
 import { AppFooter, SystemTopBar } from "./SystemTopBar";
+import {
+  AnimatedToast,
+  LoadingOverlay,
+  type ToastNotice,
+} from "./FeedbackUI";
 import type {
   AppUser,
   CafeSettings,
@@ -99,7 +104,8 @@ export default function AdminClient({
     initialBootstrap.settings
   );
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
-  const [statusMsg, setStatusMsg] = useState("");
+  const [notice, setNotice] = useState<ToastNotice | null>(null);
+  const [busyLabel, setBusyLabel] = useState<string | null>(null);
 
   // Product Modal & form (Tambah / Edit)
   const [productModalOpen, setProductModalOpen] = useState(false);
@@ -150,11 +156,17 @@ export default function AdminClient({
     role: "cashier" as UserRole,
     phone: "",
     address: "",
+    avatar: "",
   });
 
-  function notify(msg: string) {
-    setStatusMsg(msg);
-    setTimeout(() => setStatusMsg(""), 3500);
+  function notify(msg: string, type: "success" | "error" = "success") {
+    setNotice({
+      id: Date.now(),
+      title: type === "error" ? "Gagal" : "Berhasil Disimpan!",
+      message: msg,
+      type,
+    });
+    setTimeout(() => setNotice(null), 3600);
   }
 
   async function reloadAll() {
@@ -205,21 +217,26 @@ export default function AdminClient({
 
   async function handleSaveSettings(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/admin/settings", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(settingsForm),
-    });
-    if (res.ok) {
-      const json = await res.json();
-      window.dispatchEvent(
-        new CustomEvent("cafe-branding-updated", { detail: json.settings })
-      );
-      notify("Pengaturan berhasil disimpan!");
-      await reloadAll();
-    } else {
-      const err = await res.json().catch(() => ({}));
-      notify(err.error || "Gagal menyimpan pengaturan");
+    setBusyLabel("Menyimpan pengaturan...");
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(settingsForm),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        window.dispatchEvent(
+          new CustomEvent("cafe-branding-updated", { detail: json.settings })
+        );
+        notify("Pengaturan berhasil disimpan!");
+        await reloadAll();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        notify(err.error || "Gagal menyimpan pengaturan", "error");
+      }
+    } finally {
+      setBusyLabel(null);
     }
   }
 
@@ -284,6 +301,7 @@ export default function AdminClient({
   async function handleSaveProduct(e: React.FormEvent) {
     e.preventDefault();
     setSavingProduct(true);
+    setBusyLabel(editingProductId ? "Memperbarui menu..." : "Menambahkan menu baru...");
     try {
       const payload = {
         ...(editingProductId ? { id: editingProductId } : {}),
@@ -308,92 +326,160 @@ export default function AdminClient({
             : "Menu baru berhasil ditambahkan!"
         );
         await reloadAll();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        notify(err.error || "Gagal menyimpan menu", "error");
       }
     } finally {
       setSavingProduct(false);
+      setBusyLabel(null);
     }
   }
 
   async function toggleProductAvailability(prod: Product) {
-    await fetch("/api/admin/products", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: prod.id, available: !prod.available }),
-    });
-    await reloadAll();
+    setBusyLabel("Mengubah status menu...");
+    try {
+      await fetch("/api/admin/products", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: prod.id, available: !prod.available }),
+      });
+      notify(
+        `${prod.name} ditandai ${!prod.available ? "Tersedia" : "Habis"}`
+      );
+      await reloadAll();
+    } finally {
+      setBusyLabel(null);
+    }
   }
 
   async function deleteProduct(id: string) {
-    await fetch(`/api/admin/products?id=${id}`, { method: "DELETE" });
-    notify("Menu dihapus");
-    await reloadAll();
+    setBusyLabel("Menghapus menu...");
+    try {
+      await fetch(`/api/admin/products?id=${id}`, { method: "DELETE" });
+      notify("Menu berhasil dihapus");
+      await reloadAll();
+    } finally {
+      setBusyLabel(null);
+    }
   }
 
   async function handleCreateTable(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/tables", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...newTable,
-        seats: Number(newTable.seats),
-        pos_x: Number(newTable.pos_x),
-        pos_y: Number(newTable.pos_y),
-      }),
-    });
-    if (res.ok) {
-      setNewTable((t) => ({ ...t, name: "" }));
-      notify("Meja baru berhasil ditambahkan ke denah lantai!");
-      await reloadAll();
+    setBusyLabel("Menambahkan meja...");
+    try {
+      const res = await fetch("/api/tables", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...newTable,
+          seats: Number(newTable.seats),
+          pos_x: Number(newTable.pos_x),
+          pos_y: Number(newTable.pos_y),
+        }),
+      });
+      if (res.ok) {
+        setNewTable((t) => ({ ...t, name: "" }));
+        notify("Meja baru berhasil ditambahkan ke denah lantai!");
+        await reloadAll();
+      }
+    } finally {
+      setBusyLabel(null);
     }
   }
 
   async function deleteTable(id: string) {
-    await fetch(`/api/tables?id=${id}`, { method: "DELETE" });
-    notify("Meja dihapus");
-    await reloadAll();
+    setBusyLabel("Menghapus meja...");
+    try {
+      await fetch(`/api/tables?id=${id}`, { method: "DELETE" });
+      notify("Meja berhasil dihapus");
+      await reloadAll();
+    } finally {
+      setBusyLabel(null);
+    }
   }
 
   async function handleCreatePromo(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/admin/promos", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "promo", ...newPromo }),
-    });
-    if (res.ok) {
-      setNewPromo((p) => ({ ...p, code: "", name: "" }));
-      notify("Promo baru ditambahkan!");
-      await reloadAll();
+    setBusyLabel("Menyimpan promo...");
+    try {
+      const res = await fetch("/api/admin/promos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "promo", ...newPromo }),
+      });
+      if (res.ok) {
+        setNewPromo((p) => ({ ...p, code: "", name: "" }));
+        notify("Promo baru berhasil ditambahkan!");
+        await reloadAll();
+      }
+    } finally {
+      setBusyLabel(null);
     }
   }
 
   async function handleCreateMember(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/admin/promos", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "member", ...newMember }),
-    });
-    if (res.ok) {
-      setNewMember({ name: "", phone: "", points: "10" });
-      notify("Member loyalitas baru terdaftar!");
-      await reloadAll();
+    setBusyLabel("Mendaftarkan member...");
+    try {
+      const res = await fetch("/api/admin/promos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "member", ...newMember }),
+      });
+      if (res.ok) {
+        setNewMember({ name: "", phone: "", points: "10" });
+        notify("Member loyalitas baru terdaftar!");
+        await reloadAll();
+      }
+    } finally {
+      setBusyLabel(null);
     }
   }
 
   async function handleCreateGiftCard(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/admin/promos", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "gift_card", ...newGiftCard }),
-    });
-    if (res.ok) {
-      setNewGiftCard({ code: "", balance: "100000" });
-      notify("Gift card baru diterbitkan!");
-      await reloadAll();
+    setBusyLabel("Menerbitkan Gift Card...");
+    try {
+      const res = await fetch("/api/admin/promos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "gift_card", ...newGiftCard }),
+      });
+      if (res.ok) {
+        setNewGiftCard({ code: "", balance: "100000" });
+        notify("Gift card baru diterbitkan!");
+        await reloadAll();
+      }
+    } finally {
+      setBusyLabel(null);
     }
+  }
+
+  function handleUserAvatarUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new window.Image();
+      img.onload = () => {
+        const maxDim = 192;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+          setUserForm((prev) => ({ ...prev, avatar: dataUrl }));
+        }
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
   }
 
   function openCreateUserModal() {
@@ -406,6 +492,7 @@ export default function AdminClient({
       role: "cashier",
       phone: "",
       address: "",
+      avatar: "",
     });
     setUserModalOpen(true);
   }
@@ -420,6 +507,7 @@ export default function AdminClient({
       role: u.role,
       phone: u.phone || "",
       address: u.address || "",
+      avatar: u.avatar || "",
     });
     setUserModalOpen(true);
   }
@@ -428,6 +516,7 @@ export default function AdminClient({
     e.preventDefault();
     setUserError("");
     setSavingUser(true);
+    setBusyLabel(editingUserId ? "Memperbarui profil user..." : "Menambahkan user baru...");
     try {
       const res = await fetch("/api/admin/users", {
         method: editingUserId ? "PATCH" : "POST",
@@ -442,24 +531,37 @@ export default function AdminClient({
         setUserError(json.error || "Gagal menyimpan user");
         return;
       }
+      if (editingUserId === user.id) {
+        window.dispatchEvent(
+          new CustomEvent("user-profile-updated", {
+            detail: { name: userForm.name, avatar: userForm.avatar },
+          })
+        );
+      }
       setUserModalOpen(false);
       setEditingUserId(null);
       notify(editingUserId ? "Data user diperbarui!" : "User baru berhasil ditambahkan!");
       await reloadAll();
     } finally {
       setSavingUser(false);
+      setBusyLabel(null);
     }
   }
 
   async function handleDeleteUser(u: AppUser) {
-    const res = await fetch(`/api/admin/users?id=${u.id}`, { method: "DELETE" });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      notify(json.error || "Gagal menghapus user");
-      return;
+    setBusyLabel(`Menghapus user ${u.username}...`);
+    try {
+      const res = await fetch(`/api/admin/users?id=${u.id}`, { method: "DELETE" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        notify(json.error || "Gagal menghapus user", "error");
+        return;
+      }
+      notify(`User "${u.username}" berhasil dihapus!`);
+      await reloadAll();
+    } finally {
+      setBusyLabel(null);
     }
-    notify(`User "${u.username}" berhasil dihapus!`);
-    await reloadAll();
   }
 
   const tabTitles: Record<AdminTabId, string> = {
@@ -591,11 +693,8 @@ export default function AdminClient({
           </div>
         )}
 
-        {statusMsg && (
-          <div className="bg-emerald-600 text-white px-4 py-3 rounded-xl text-sm font-semibold shadow">
-            {statusMsg}
-          </div>
-        )}
+        <AnimatedToast notice={notice} onClose={() => setNotice(null)} />
+        <LoadingOverlay show={Boolean(busyLabel)} label={busyLabel || ""} />
 
         {/* TAB 1: OVERVIEW & REPORTS */}
         {tab === "overview" && (
@@ -1385,17 +1484,32 @@ export default function AdminClient({
                   return (
                     <tr key={u.id} className="hover:bg-gray-50/70">
                       <td className="py-3">
-                        <p className="font-bold text-gray-900">
-                          {u.name}
-                          {isSelf && (
-                            <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">
-                              Sedang Login
-                            </span>
-                          )}
-                        </p>
-                        <p className="text-[11px] font-mono text-gray-500">
-                          @{u.username}
-                        </p>
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#714B67] to-[#017E84] text-white font-extrabold text-xs flex items-center justify-center shrink-0 overflow-hidden border border-gray-200 shadow-sm">
+                            {u.avatar ? (
+                              <img
+                                src={u.avatar}
+                                alt={u.name}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              (u.name || u.username).charAt(0).toUpperCase()
+                            )}
+                          </div>
+                          <div>
+                            <p className="font-bold text-gray-900">
+                              {u.name}
+                              {isSelf && (
+                                <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">
+                                  Sedang Login
+                                </span>
+                              )}
+                            </p>
+                            <p className="text-[11px] font-mono text-gray-500">
+                              @{u.username}
+                            </p>
+                          </div>
+                        </div>
                       </td>
                       <td className="py-3">
                         <span
@@ -2093,6 +2207,47 @@ export default function AdminClient({
               onSubmit={handleSaveUser}
               className="p-6 space-y-4 max-h-[80vh] overflow-y-auto"
             >
+              {/* Upload Foto Profil */}
+              <div className="bg-gray-50 p-3.5 rounded-xl border border-gray-200 flex flex-wrap items-center gap-4">
+                <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[#714B67] to-[#017E84] text-white font-extrabold text-xl flex items-center justify-center overflow-hidden border-2 border-white shadow-md shrink-0">
+                  {userForm.avatar ? (
+                    <img
+                      src={userForm.avatar}
+                      alt="Foto Profil"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    (userForm.name || userForm.username || "U").charAt(0).toUpperCase()
+                  )}
+                </div>
+                <div className="space-y-1.5 flex-1 min-w-[180px]">
+                  <p className="text-xs font-bold text-gray-800">
+                    Foto Profil User (Tampil di Sidebar &amp; Daftar Staf)
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="btn-touch cursor-pointer px-3.5 py-1.5 rounded-xl bg-white border border-gray-300 hover:bg-gray-100 text-xs font-bold text-gray-800 inline-flex items-center gap-1.5 shadow-sm">
+                      <Upload className="w-3.5 h-3.5 text-[#714B67]" />
+                      Upload Foto
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleUserAvatarUpload}
+                        className="hidden"
+                      />
+                    </label>
+                    {userForm.avatar && (
+                      <button
+                        type="button"
+                        onClick={() => setUserForm({ ...userForm, avatar: "" })}
+                        className="px-3 py-1.5 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-100"
+                      >
+                        Hapus Foto
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
                   Nama Lengkap

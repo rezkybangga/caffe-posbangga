@@ -33,7 +33,19 @@
   }
 }
 
+@keyframes shrinkBar {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+
 @layer utilities {
+  .animate-shrink-bar {
+    animation: shrinkBar 3.5s linear forwards;
+  }
   .animate-fade-in-up {
     animation: fadeInUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
   }

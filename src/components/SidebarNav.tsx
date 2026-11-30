@@ -89,6 +89,35 @@ export default function SidebarNav({
     subtitle: branding?.subtitle || "Odoo Cafe POS",
     logo: branding?.logo || "",
   });
+  const [profile, setProfile] = useState({
+    name: user.name,
+    avatar: user.avatar || "",
+  });
+
+  useEffect(() => {
+    setProfile({
+      name: user.name,
+      avatar: user.avatar || "",
+    });
+  }, [user.name, user.avatar]);
+
+  useEffect(() => {
+    function handleProfileEvent(e: Event) {
+      const detail = (e as CustomEvent).detail as {
+        name?: string;
+        avatar?: string;
+      };
+      if (detail) {
+        setProfile({
+          name: detail.name || user.name,
+          avatar: detail.avatar || "",
+        });
+      }
+    }
+    window.addEventListener("user-profile-updated", handleProfileEvent);
+    return () =>
+      window.removeEventListener("user-profile-updated", handleProfileEvent);
+  }, [user.name]);
 
   useEffect(() => {
     setBrand({
@@ -131,7 +160,7 @@ export default function SidebarNav({
   ];
 
   const isAdminPage = pathname.startsWith("/admin");
-  const userInitial = (user.name || user.username || "U").charAt(0).toUpperCase();
+  const userInitial = (profile.name || user.username || "U").charAt(0).toUpperCase();
 
   function renderSidebarContent(isMobileDrawer = false) {
     const compact = collapsed && !isMobileDrawer;
@@ -355,12 +384,20 @@ export default function SidebarNav({
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 text-gray-950 font-extrabold text-xs flex items-center justify-center shrink-0 shadow">
-                {userInitial}
+              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 text-gray-950 font-extrabold text-xs flex items-center justify-center shrink-0 shadow overflow-hidden ring-1 ring-white/25">
+                {profile.avatar ? (
+                  <img
+                    src={profile.avatar}
+                    alt={profile.name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  userInitial
+                )}
               </div>
               {!compact && (
                 <div className="min-w-0">
-                  <p className="text-xs font-bold truncate text-white">{user.name}</p>
+                  <p className="text-xs font-bold truncate text-white">{profile.name}</p>
                   <span className="inline-block uppercase text-[9px] font-bold tracking-wider px-1.5 py-0.5 rounded bg-white/15 text-amber-200">
                     {user.role}
                   </span>

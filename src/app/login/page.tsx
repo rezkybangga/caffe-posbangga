@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Coffee, Lock, User, ArrowRight, QrCode, ShieldCheck } from "lucide-react";
+import { Coffee, Loader2, Lock, User, ArrowRight, QrCode, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
 export default function LoginPage() {
@@ -125,10 +125,17 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-[#714B67] hover:bg-[#5A3B52] disabled:opacity-60 text-white font-semibold py-3 rounded-xl flex items-center justify-center gap-2 transition shadow-md"
+            className="btn-touch w-full bg-[#714B67] hover:bg-[#5A3B52] disabled:opacity-70 text-white font-semibold py-3 rounded-xl flex items-center justify-center gap-2 shadow-md"
           >
-            {loading ? "Memverifikasi..." : "Masuk ke Sistem POS"}
-            <ArrowRight className="w-4 h-4" />
+            {loading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" /> Memverifikasi...
+              </>
+            ) : (
+              <>
+                Masuk ke Sistem POS <ArrowRight className="w-4 h-4" />
+              </>
+            )}
           </button>
 
           <div className="rounded-xl bg-gray-50 border border-gray-200 p-3.5 text-xs text-gray-600 space-y-1.5">

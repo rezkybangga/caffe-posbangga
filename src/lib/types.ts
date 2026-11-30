@@ -5,6 +5,7 @@ export interface SessionUser {
   username: string;
   name: string;
   role: UserRole;
+  avatar?: string | null;
 }
 
 export interface AppUser {
@@ -14,6 +15,7 @@ export interface AppUser {
   role: UserRole;
   phone: string | null;
   address: string | null;
+  avatar?: string | null;
   created_at: string;
 }
 

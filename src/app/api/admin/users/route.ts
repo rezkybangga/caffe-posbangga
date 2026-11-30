@@ -16,7 +16,7 @@ export async function GET() {
 
   const db = await ensureDb();
   const res = await db.execute(
-    "SELECT id, username, name, role, phone, address, created_at FROM users ORDER BY created_at DESC"
+    "SELECT id, username, name, role, phone, address, avatar, created_at FROM users ORDER BY created_at DESC"
   );
 
   const users = res.rows.map((r) => ({
@@ -26,6 +26,7 @@ export async function GET() {
     role: String(r.role) as UserRole,
     phone: r.phone ? String(r.phone) : null,
     address: r.address ? String(r.address) : null,
+    avatar: r.avatar ? String(r.avatar) : null,
     created_at: String(r.created_at),
   }));
 
@@ -44,9 +45,17 @@ export async function POST(req: NextRequest) {
   const name = String(body.name || "").trim();
   const phone = String(body.phone || "").trim();
   const address = String(body.address || "").trim();
+  const avatar = typeof body.avatar === "string" ? body.avatar : "";
   const role: UserRole = VALID_ROLES.includes(body.role)
     ? body.role
     : "cashier";
+
+  if (avatar.length > 400000) {
+    return NextResponse.json(
+      { error: "Ukuran foto profil terlalu besar (maks 300KB)" },
+      { status: 400 }
+    );
+  }
 
   if (!username || !password || !name) {
     return NextResponse.json(
@@ -79,8 +88,8 @@ export async function POST(req: NextRequest) {
   const now = new Date().toISOString();
 
   await db.execute({
-    sql: `INSERT INTO users (id, username, name, role, phone, address, password_hash, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO users (id, username, name, role, phone, address, avatar, password_hash, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       id,
       username,
@@ -88,6 +97,7 @@ export async function POST(req: NextRequest) {
       role,
       phone || null,
       address || null,
+      avatar || null,
       passwordHash,
       now,
     ],
@@ -111,8 +121,16 @@ export async function PATCH(req: NextRequest) {
   const name = body.name != null ? String(body.name).trim() : null;
   const phone = body.phone != null ? String(body.phone).trim() : null;
   const address = body.address != null ? String(body.address).trim() : null;
+  const avatar = body.avatar !== undefined ? (body.avatar ? String(body.avatar) : null) : undefined;
   const role = VALID_ROLES.includes(body.role) ? body.role : null;
   const password = body.password ? String(body.password) : "";
+
+  if (avatar && avatar.length > 400000) {
+    return NextResponse.json(
+      { error: "Ukuran foto profil terlalu besar (maks 300KB)" },
+      { status: 400 }
+    );
+  }
 
   const db = await ensureDb();
   if (password) {
@@ -129,9 +147,10 @@ export async function PATCH(req: NextRequest) {
                 role = COALESCE(?, role),
                 phone = ?,
                 address = ?,
+                avatar = COALESCE(?, avatar),
                 password_hash = ?
             WHERE id = ?`,
-      args: [name, role, phone || null, address || null, hash, id],
+      args: [name, role, phone || null, address || null, avatar === undefined ? null : avatar, hash, id],
     });
   } else {
     await db.execute({
@@ -139,9 +158,13 @@ export async function PATCH(req: NextRequest) {
             SET name = COALESCE(?, name),
                 role = COALESCE(?, role),
                 phone = ?,
-                address = ?
+                address = ?,
+                avatar = ${avatar === undefined ? "avatar" : "?"}
             WHERE id = ?`,
-      args: [name, role, phone || null, address || null, id],
+      args:
+        avatar === undefined
+          ? [name, role, phone || null, address || null, id]
+          : [name, role, phone || null, address || null, avatar, id],
     });
   }
 

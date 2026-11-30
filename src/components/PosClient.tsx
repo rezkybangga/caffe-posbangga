@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   ArrowRightLeft,
   BellRing,
-  CheckCircle2,
   ChefHat,
   Coffee,
   Gift,
@@ -28,6 +27,11 @@ import {
 import SidebarNav from "./SidebarNav";
 import { PaymentModal, ReceiptModal, SplitBillModal } from "./PosModals";
 import { AppFooter, SystemTopBar } from "./SystemTopBar";
+import {
+  AnimatedToast,
+  LoadingOverlay,
+  type ToastNotice,
+} from "./FeedbackUI";
 import type {
   CafeSettings,
   CafeTable,
@@ -127,14 +131,23 @@ export default function PosClient({
   const [browserOffline, setBrowserOffline] = useState(false);
   const [offlineQueue, setOfflineQueue] = useState<OfflineQueuedOrder[]>([]);
   const [syncing, setSyncing] = useState(false);
-  const [toast, setToast] = useState<string>("");
+  const [notice, setNotice] = useState<ToastNotice | null>(null);
+  const [busyLabel, setBusyLabel] = useState<string | null>(null);
 
   const isOffline = simulatedOffline || browserOffline;
 
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(""), 3500);
-  }, []);
+  const showToast = useCallback(
+    (msg: string, type: "success" | "error" = "success") => {
+      setNotice({
+        id: Date.now(),
+        title: type === "error" ? "Perhatian" : "Berhasil!",
+        message: msg,
+        type,
+      });
+      setTimeout(() => setNotice(null), 3600);
+    },
+    []
+  );
 
   // Load cached queue and cache initial bootstrap
   useEffect(() => {
@@ -436,19 +449,22 @@ export default function PosClient({
 
   async function handleSendToKitchen() {
     if (draftCart.length === 0) {
-      showToast("Tidak ada item baru untuk dikirim ke Bar/Dapur");
+      showToast("Tidak ada item baru untuk dikirim ke Bar/Dapur", "error");
       return;
     }
     if (isOffline) {
       showToast("Mode Offline aktif: klik Bayar untuk menyimpan transaksi lokal");
       return;
     }
+    setBusyLabel("Mengirim pesanan ke Bar & Dapur...");
     try {
       await sendDraftToServer();
       showToast("Pesanan diteruskan ke Bar & Kitchen Display!");
       await refreshData();
     } catch (e: unknown) {
-      showToast(e instanceof Error ? e.message : "Gagal mengirim pesanan");
+      showToast(e instanceof Error ? e.message : "Gagal mengirim pesanan", "error");
+    } finally {
+      setBusyLabel(null);
     }
   }
 
@@ -636,33 +652,38 @@ export default function PosClient({
 
     // ONLINE PATH
     if (!activeOrder) return;
-    const res = await fetch(`/api/orders/${activeOrder.id}/pay`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...payload,
-        mark_full: !payload.item_splits && payload.amount >= calculations.remainingDue,
-      }),
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      throw new Error(json.error || "Pembayaran gagal");
-    }
+    setBusyLabel("Memproses pembayaran & menyimpan transaksi...");
+    try {
+      const res = await fetch(`/api/orders/${activeOrder.id}/pay`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...payload,
+          mark_full: !payload.item_splits && payload.amount >= calculations.remainingDue,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || "Pembayaran gagal");
+      }
 
-    setPaymentConfig((p) => ({ ...p, open: false }));
-    setSplitModalOpen(false);
+      setPaymentConfig((p) => ({ ...p, open: false }));
+      setSplitModalOpen(false);
 
-    if (json.settled) {
-      setReceiptOrder(json.order);
-      setActiveOrder(null);
-      setSelectedTable(null);
-      setView("floor");
-      showToast("Pembayaran lunas & meja dikosongkan!");
-    } else {
-      setActiveOrder(json.order);
-      showToast("Pembayaran split bill tercatat! Sisa tagihan masih terbuka.");
+      if (json.settled) {
+        setReceiptOrder(json.order);
+        setActiveOrder(null);
+        setSelectedTable(null);
+        setView("floor");
+        showToast("Pembayaran lunas & meja dikosongkan!");
+      } else {
+        setActiveOrder(json.order);
+        showToast("Pembayaran split bill tercatat! Sisa tagihan masih terbuka.");
+      }
+      await refreshData();
+    } finally {
+      setBusyLabel(null);
     }
-    await refreshData();
   }
 
   const floorTables = data.tables.filter((t) => t.floor_id === selectedFloorId);
@@ -693,12 +714,8 @@ export default function PosClient({
         syncing={syncing}
       />
 
-      {toast && (
-        <div className="fixed bottom-5 right-5 z-50 bg-gray-900 text-white px-4 py-3 rounded-xl shadow-xl text-sm font-medium flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>{toast}</span>
-        </div>
-      )}
+      <AnimatedToast notice={notice} onClose={() => setNotice(null)} />
+      <LoadingOverlay show={Boolean(busyLabel)} label={busyLabel || ""} />
 
       <div className="flex-1 min-w-0 flex flex-col min-h-screen">
         <SystemTopBar />

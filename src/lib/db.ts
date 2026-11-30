@@ -67,6 +67,7 @@ async function createSchema(client: Client) {
         role TEXT NOT NULL DEFAULT 'cashier',
         phone TEXT,
         address TEXT,
+        avatar TEXT,
         password_hash TEXT NOT NULL,
         created_at TEXT NOT NULL
       )`,
@@ -198,6 +199,9 @@ async function createSchema(client: Client) {
   }
   if (!cols.has("address")) {
     await client.execute("ALTER TABLE users ADD COLUMN address TEXT");
+  }
+  if (!cols.has("avatar")) {
+    await client.execute("ALTER TABLE users ADD COLUMN avatar TEXT");
   }
 }
 
@@ -435,6 +439,9 @@ async function seedInitialData(client: Client) {
   }
   if (!cols.has("address")) {
     await client.execute("ALTER TABLE users ADD COLUMN address TEXT");
+  }
+  if (!cols.has("avatar")) {
+    await client.execute("ALTER TABLE users ADD COLUMN avatar TEXT");
   }
 }
 

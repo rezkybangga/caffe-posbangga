@@ -27,6 +27,11 @@ import type {
   Product,
 } from "@/lib/types";
 import { formatIDR, isHappyHourActive, isImageSrc } from "@/lib/format";
+import {
+  AnimatedToast,
+  LoadingOverlay,
+  type ToastNotice,
+} from "./FeedbackUI";
 
 interface SelfOrderClientProps {
   table: CafeTable;
@@ -55,7 +60,17 @@ export default function SelfOrderClient({
   const [cartOpen, setCartOpen] = useState(false);
   const [qrisPreviewOpen, setQrisPreviewOpen] = useState(false);
   const [message, setMessage] = useState("");
+  const [notice, setNotice] = useState<ToastNotice | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  function showSuccess(msg: string) {
+    setMessage(msg);
+    setNotice({ id: Date.now(), title: "Berhasil!", message: msg, type: "success" });
+    setTimeout(() => {
+      setMessage("");
+      setNotice(null);
+    }, 4000);
+  }
 
   const happyHourNow =
     settings.happy_hour_enabled &&
@@ -90,17 +105,21 @@ export default function SelfOrderClient({
   }
 
   async function handleCallWaiter() {
-    await fetch("/api/tables", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "call_service",
-        table_id: table.id,
-        service_note: `Meja ${table.name} memanggil pelayan dari QR`,
-      }),
-    });
-    setMessage("Panggilan dikirim! Barista atau pelayan segera ke meja Anda.");
-    setTimeout(() => setMessage(""), 4500);
+    setSubmitting(true);
+    try {
+      await fetch("/api/tables", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "call_service",
+          table_id: table.id,
+          service_note: `Meja ${table.name} memanggil pelayan dari QR`,
+        }),
+      });
+      showSuccess("Panggilan dikirim! Barista atau pelayan segera ke meja Anda.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   async function handleSubmitOrder(payImmediately: boolean) {
@@ -152,13 +171,13 @@ export default function SelfOrderClient({
           setActiveOrder(null);
           setCartOpen(false);
           setQrisPreviewOpen(false);
-          setMessage("Pembayaran QRIS berhasil! Pesanan Anda sedang diracik di Bar/Dapur.");
+          showSuccess("Pembayaran QRIS berhasil! Pesanan Anda sedang diracik di Bar/Dapur.");
           return;
         }
       }
 
       setCartOpen(false);
-      setMessage("Pesanan dikirim ke Bar & Dapur! Silakan nikmati waktu Anda.");
+      showSuccess("Pesanan dikirim ke Bar & Dapur! Silakan nikmati waktu Anda.");
     } finally {
       setSubmitting(false);
     }
@@ -203,6 +222,8 @@ export default function SelfOrderClient({
 
   return (
     <div className="min-h-screen bg-[#F6F4F2] text-gray-900 pb-28">
+      <AnimatedToast notice={notice} onClose={() => setNotice(null)} />
+      <LoadingOverlay show={submitting} label="Memproses pesanan Anda..." />
       {/* Cafe PRO Hero Banner */}
       <header className="bg-gradient-to-br from-[#2A1925] via-[#4C2C43] to-[#0E4D52] text-white shadow-xl">
         <div className="max-w-3xl mx-auto px-4 pt-5 pb-6 space-y-4">
