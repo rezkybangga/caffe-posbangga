@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowRightLeft,
-  BellRing,
   ChefHat,
   Coffee,
   Gift,
@@ -12,7 +11,6 @@ import {
   Minus,
   Plus,
   Printer,
-  QrCode,
   Search,
   Send,
   ShoppingBag,
@@ -25,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import SidebarNav from "./SidebarNav";
+import FloorPlanSimulator from "./FloorPlanSimulator";
 import { PaymentModal, ReceiptModal, SplitBillModal } from "./PosModals";
 import { AppFooter, SystemTopBar } from "./SystemTopBar";
 import {
@@ -789,190 +788,55 @@ export default function PosClient({
             </span>
           </div>
 
-          {/* Mobile/Tablet Responsive Table Cards (< md) */}
-          <div className="md:hidden grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {floorTables.map((tbl) => {
-              const isOccupied = Boolean(tbl.active_order) || tbl.status === "occupied";
-              const needsService = tbl.status === "needs_service";
-              return (
-                <div
-                  key={tbl.id}
-                  onClick={() => handleSelectTable(tbl)}
-                  className={`menu-touch-card relative cursor-pointer rounded-2xl p-4 border-2 shadow-sm flex flex-col items-center justify-center text-center min-h-[128px] ${
-                    needsService
-                      ? "bg-amber-50 border-amber-500 text-amber-950 ring-2 ring-amber-200"
-                      : isOccupied
-                      ? "bg-[#017E84] border-[#015d61] text-white"
-                      : "bg-white border-emerald-500 text-gray-800"
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5 font-extrabold text-base">
-                    <span>{tbl.name}</span>
-                    {needsService && (
-                      <BellRing className="w-4 h-4 text-amber-600 animate-bounce" />
-                    )}
-                  </div>
-                  <span
-                    className={`text-[11px] font-medium ${
-                      isOccupied && !needsService ? "text-teal-100" : "text-gray-500"
-                    }`}
-                  >
-                    {tbl.seats} Kursi
-                  </span>
-                  {tbl.active_order && (
-                    <div
-                      className={`mt-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-                        needsService
-                          ? "bg-amber-200 text-amber-950"
-                          : "bg-black/20 text-white"
-                      }`}
-                    >
-                      {formatIDR(tbl.active_order.total)}
-                    </div>
-                  )}
-                  {needsService && tbl.service_note && (
-                    <button
-                      type="button"
-                      onClick={(e) => handleClearServiceCall(e, tbl.id)}
-                      className="mt-1.5 text-[10px] bg-amber-600 text-white px-2.5 py-0.5 rounded-full"
-                    >
-                      Selesai
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setQrPreviewTable(tbl);
-                    }}
-                    className={`absolute top-2 right-2 w-7 h-7 rounded-full border flex items-center justify-center ${
-                      isOccupied && !needsService
-                        ? "bg-white text-[#017E84] border-teal-200"
-                        : "bg-gray-900 text-white border-gray-700"
-                    }`}
-                  >
-                    <QrCode className="w-3.5 h-3.5" />
-                  </button>
-                  {isOccupied && !transferSourceTable && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setTransferSourceTable(tbl);
-                      }}
-                      className="absolute bottom-2 right-2 w-7 h-7 rounded-full bg-white text-gray-700 border border-gray-300 shadow flex items-center justify-center"
-                    >
-                      <ArrowRightLeft className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Visual Floor Plan Canvas (md+) */}
-          <div className="hidden md:block bg-white rounded-2xl border border-gray-200 shadow-sm p-6 overflow-x-auto">
-            <div
-              className="relative min-w-[680px] h-[440px] rounded-xl border-2 border-dashed border-gray-200"
-              style={{
-                backgroundImage:
-                  "radial-gradient(#d1d5db 1px, transparent 1px)",
-                backgroundSize: "24px 24px",
-              }}
-            >
-              {floorTables.map((tbl) => {
-                const isOccupied = Boolean(tbl.active_order) || tbl.status === "occupied";
-                const needsService = tbl.status === "needs_service";
-                const shapeClass =
-                  tbl.shape === "round"
-                    ? "rounded-full w-32 h-32"
-                    : tbl.shape === "rect"
-                    ? "rounded-2xl w-44 h-32"
-                    : "rounded-2xl w-36 h-32";
-
-                return (
-                  <div
-                    key={tbl.id}
-                    onClick={() => handleSelectTable(tbl)}
-                    style={{ left: `${tbl.pos_x}px`, top: `${tbl.pos_y}px` }}
-                    className={`menu-touch-card absolute cursor-pointer select-none flex flex-col items-center justify-center p-3 border-2 shadow-md ${shapeClass} ${
-                      needsService
-                        ? "bg-amber-50 border-amber-500 text-amber-950 ring-4 ring-amber-200/70"
-                        : isOccupied
-                        ? "bg-[#017E84] border-[#015d61] text-white"
-                        : "bg-white border-emerald-500 text-gray-800 hover:bg-emerald-50/40"
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 font-extrabold text-base">
-                      <span>{tbl.name}</span>
-                      {needsService && <BellRing className="w-4 h-4 text-amber-600 animate-bounce" />}
-                    </div>
-
-                    <span
-                      className={`text-[11px] font-medium ${
-                        isOccupied && !needsService ? "text-teal-100" : "text-gray-500"
-                      }`}
-                    >
-                      {tbl.seats} Kursi
-                    </span>
-
-                    {tbl.active_order && (
-                      <div
-                        className={`mt-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                          needsService
-                            ? "bg-amber-200 text-amber-950"
-                            : "bg-black/20 text-white"
-                        }`}
-                      >
-                        {formatIDR(tbl.active_order.total)}
-                      </div>
-                    )}
-
-                    {needsService && tbl.service_note && (
-                      <button
-                        type="button"
-                        onClick={(e) => handleClearServiceCall(e, tbl.id)}
-                        className="mt-1 text-[10px] bg-amber-600 text-white px-2 py-0.5 rounded-full hover:bg-amber-700"
-                        title={tbl.service_note}
-                      >
-                        Tandai Selesai
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setQrPreviewTable(tbl);
-                      }}
-                      title="Lihat QR Self-Ordering Meja"
-                      className={`absolute -top-2 -right-2 w-7 h-7 rounded-full shadow border flex items-center justify-center ${
-                        isOccupied && !needsService
-                          ? "bg-white text-[#017E84] border-teal-200"
-                          : "bg-gray-900 text-white border-gray-700"
-                      }`}
-                    >
-                      <QrCode className="w-3.5 h-3.5" />
-                    </button>
-
-                    {isOccupied && !transferSourceTable && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setTransferSourceTable(tbl);
-                        }}
-                        title="Pindah / Gabung meja ini"
-                        className="absolute -bottom-2 -right-2 w-7 h-7 rounded-full bg-white text-gray-700 border border-gray-300 shadow flex items-center justify-center hover:bg-gray-100"
-                      >
-                        <ArrowRightLeft className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          {/* Visual Chair & Table Simulator */}
+          <FloorPlanSimulator
+            tables={floorTables}
+            floorName={
+              data.floors.find((f) => f.id === selectedFloorId)?.name || "Lantai"
+            }
+            isAdmin={user.role === "admin"}
+            isOffline={isOffline}
+            transferSourceTable={transferSourceTable}
+            onSelectTable={handleSelectTable}
+            onSetTransferSource={setTransferSourceTable}
+            onOpenQr={setQrPreviewTable}
+            onClearServiceCall={handleClearServiceCall}
+            onSaveLayout={async (updated) => {
+              setBusyLabel("Menyimpan denah kursi & meja...");
+              try {
+                const res = await fetch("/api/tables", {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ action: "batch_layout", tables: updated }),
+                });
+                if (!res.ok) {
+                  const err = await res.json().catch(() => ({}));
+                  showToast(err.error || "Gagal menyimpan denah", "error");
+                  return;
+                }
+                showToast("Denah posisi meja & jumlah kursi berhasil disimpan!");
+                await refreshData();
+              } finally {
+                setBusyLabel(null);
+              }
+            }}
+            onSimulateStatus={async (tableId, status) => {
+              if (isOffline) return;
+              const res = await fetch("/api/tables", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  action: "simulate_status",
+                  table_id: tableId,
+                  status,
+                }),
+              });
+              if (res.ok) {
+                showToast(`Simulasi status meja diubah menjadi "${status}"`);
+                await refreshData();
+              }
+            }}
+          />
         </main>
       ) : (
         /* POS REGISTER SCREEN */

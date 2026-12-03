@@ -70,6 +70,50 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: true, status: nextStatus });
   }
 
+  if (action === "simulate_status") {
+    const tableId = String(body.table_id);
+    const status = ["available", "occupied", "needs_service"].includes(body.status)
+      ? String(body.status)
+      : "available";
+    const note =
+      status === "needs_service" ? "Simulasi panggilan layanan" : null;
+    await db.execute({
+      sql: "UPDATE cafe_tables SET status = ?, service_note = ? WHERE id = ?",
+      args: [status, note, tableId],
+    });
+    return NextResponse.json({ ok: true, status });
+  }
+
+  if (action === "batch_layout") {
+    const user = await getSessionUser();
+    if (!user || user.role !== "admin") {
+      return NextResponse.json({ error: "Hanya admin yang dapat menyimpan denah permanen" }, { status: 403 });
+    }
+    const tables: Array<{
+      id: string;
+      pos_x: number;
+      pos_y: number;
+      seats: number;
+      shape: string;
+    }> = Array.isArray(body.tables) ? body.tables : [];
+
+    const stmts = tables.map((t) => ({
+      sql: `UPDATE cafe_tables SET pos_x = ?, pos_y = ?, seats = ?, shape = ? WHERE id = ?`,
+      args: [
+        Math.round(Number(t.pos_x)),
+        Math.round(Number(t.pos_y)),
+        Math.max(1, Math.min(12, Math.round(Number(t.seats)))),
+        ["round", "square", "rect"].includes(t.shape) ? t.shape : "square",
+        String(t.id),
+      ],
+    }));
+
+    if (stmts.length > 0) {
+      await db.batch(stmts, "write");
+    }
+    return NextResponse.json({ ok: true });
+  }
+
   // Transfer or merge table order (Odoo Floor Management)
   if (action === "transfer" || action === "merge") {
     const fromTableId = String(body.from_table_id);
